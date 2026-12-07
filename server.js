@@ -3558,24 +3558,32 @@ app.get('/api/app/info', (req, res) => {
     apk_size_kb: Math.round(apkSizeBytes / 1024),
     apk_updated_at: apkUpdatedAt,
     queue_count: (appData.app_notifications_queue || []).length,
-    direct_port: PORT
+    direct_port: PORT,
+    github_apk_url: "https://raw.githubusercontent.com/filidam89/chore-quest-addon/main/public/downloads/ChoreQuest.apk"
   });
 });
 
-// API: Download diretto APK Android da Impostazioni ChoreQuest (funziona anche via HA Ingress!)
+// API: Download diretto APK Android (con Content-Length esplicito per DownloadManager Android)
 app.get('/api/app/download/apk', (req, res) => {
   if (!fs.existsSync(APK_FILE_PATH)) {
     return res.status(404).json({ error: "APK non trovato sul server" });
   }
-  let pkgVersion = "2.10.0";
+  let pkgVersion = "2.10.1";
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
     pkgVersion = pkg.version || pkgVersion;
   } catch (e) {}
 
-  res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', `attachment; filename="ChoreQuest-v${pkgVersion}.apk"`);
-  res.sendFile(APK_FILE_PATH);
+  try {
+    const apkBuffer = fs.readFileSync(APK_FILE_PATH);
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', `attachment; filename="ChoreQuest-v${pkgVersion}.apk"`);
+    res.setHeader('Content-Length', String(apkBuffer.length));
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(apkBuffer);
+  } catch (e) {
+    res.status(500).json({ error: "Errore lettura APK" });
+  }
 });
 
 // API: Polling Notifiche Indipendenti per App Android

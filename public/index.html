@@ -67,7 +67,7 @@
         <div>
           <h1 class="font-extrabold text-lg sm:text-xl text-slate-900 dark:text-white leading-tight flex items-center gap-1.5">
             <span>ChoreQuest</span>
-            <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/80 px-1.5 py-0.5 rounded-md border border-indigo-200/50 dark:border-indigo-800/50">v2.10.0</span>
+            <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/80 px-1.5 py-0.5 rounded-md border border-indigo-200/50 dark:border-indigo-800/50">v2.10.1</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400 font-semibold flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -316,10 +316,16 @@
               </p>
             </div>
           </div>
-          <button type="button" onclick="downloadAndroidApk()" id="btn-download-android-apk" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-2xl shadow-md transition flex items-center gap-2 shrink-0 cursor-pointer">
-            <i class="mdi mdi-download text-base"></i>
-            <span>Scarica App Android (.apk)</span>
-          </button>
+          <div class="flex items-center gap-2 flex-wrap shrink-0">
+            <a id="btn-download-android-apk" href="https://raw.githubusercontent.com/filidam89/chore-quest-addon/main/public/downloads/ChoreQuest.apk" target="_blank" rel="noopener" download="ChoreQuest.apk" onclick="showToast('Download ChoreQuest.apk avviato!', '📱')" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-2xl shadow-md transition flex items-center gap-2 shrink-0 cursor-pointer no-underline">
+              <i class="mdi mdi-download text-base"></i>
+              <span>Scarica App Android (.apk)</span>
+            </a>
+            <a id="btn-download-android-apk-local" href="http://homeassistant.local:9006/api/app/download/apk" target="_blank" rel="noopener" title="Download diretto sulla rete locale (porta 9006, senza cookie Ingress)" class="px-3.5 py-2.5 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-bold text-xs rounded-2xl shadow-2xs transition flex items-center gap-1.5 shrink-0 cursor-pointer no-underline">
+              <i class="mdi mdi-lan text-base text-indigo-500"></i>
+              <span>LAN (:9006)</span>
+            </a>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
@@ -4832,6 +4838,7 @@
     async function loadAndroidAppInfo() {
       const badgeEl = document.getElementById('android-apk-badge');
       const btnEl = document.getElementById('btn-download-android-apk');
+      const btnLocalEl = document.getElementById('btn-download-android-apk-local');
       const hintEl = document.getElementById('android-server-url-hint');
       const portLabel = document.getElementById('android-server-port-label');
 
@@ -4839,23 +4846,23 @@
         const res = await fetch(`${apiBase}/app/info`);
         const info = await res.json();
         const port = info.direct_port || 9006;
+        const host = window.location.hostname || 'homeassistant.local';
+        const localBase = `http://${host}:${port}`;
         if (portLabel) portLabel.textContent = port;
-        if (hintEl) {
-          const host = window.location.hostname || 'homeassistant.local';
-          hintEl.value = `http://${host}:${port}`;
-        }
+        if (hintEl) hintEl.value = localBase;
+        if (btnLocalEl) btnLocalEl.href = `${localBase}/api/app/download/apk`;
+        if (btnEl && info.github_apk_url) btnEl.href = info.github_apk_url;
         if (badgeEl) {
           if (info.apk_available) {
             badgeEl.textContent = `✅ v${info.version} (${info.apk_size_kb} KB) pronta`;
             badgeEl.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300';
-            if (btnEl) btnEl.disabled = false;
           } else {
-            badgeEl.textContent = '⚠️ APK non trovato';
+            badgeEl.textContent = '⚠️ APK locale non trovato (usa GitHub)';
             badgeEl.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
           }
         }
       } catch (e) {
-        if (badgeEl) badgeEl.textContent = 'Errore lettura info APK';
+        if (badgeEl) badgeEl.textContent = 'Pronta (GitHub HTTPS)';
       }
     }
 

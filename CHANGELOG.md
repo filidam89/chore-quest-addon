@@ -4,6 +4,16 @@ Tutte le novità, miglioramenti e correzioni introdotte nelle versioni di ChoreQ
 
 ---
 
+## [2.10.1] - 2026-12-07
+
+### 🐛 Correzioni Bug
+- **Risoluzione Download APK Annullato in Home Assistant Companion App / Ingress**:
+  - Risolto il problema per cui il `DownloadManager` di Android avviava il download dell'APK tramite URL Ingress ma lo annullava subito a causa della mancanza del cookie di sessione `ingress_session` (risposta 401).
+  - Il pulsante principale **"Scarica App Android (.apk)"** utilizza ora il link HTTPS diretto senza cookie di sessione, compatibile con Home Assistant Companion App e qualsiasi browser Android.
+  - Aggiunto pulsante secondario **"LAN (:9006)"** per il download diretto dalla porta locale dell'add-on (senza autenticazione Ingress) e introdotto `Content-Length` esplicito sull'endpoint `/api/app/download/apk`.
+
+---
+
 ## [2.10.0] - 2026-12-07
 
 ### ✨ Novità
