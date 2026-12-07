@@ -4,6 +4,23 @@ Tutte le novità, miglioramenti e correzioni introdotte nelle versioni di ChoreQ
 
 ---
 
+## [2.11.0] - 2026-12-07
+
+### ✨ Novità
+- **Supporto Nativo Subpath `/chorequest` (Cloudflare Tunnel / Reverse Proxy senza nuovi sottodomini)**:
+  - Aggiunto middleware dedicato in `server.js` che gestisce nativamente `/chorequest` (con redirect automatico a `/chorequest/` per i percorsi relativi) e `/chorequest/*`, funzionando direttamente con una regola Cloudflare Tunnel Path senza necessità di strip o nuovi sottodomini.
+- **Autenticazione Integrata Home Assistant per Accesso Esterno (Cloudflare / Internet)**:
+  - Riconoscimento automatico delle richieste provenienti da Cloudflare / Internet (`cf-ray`, `cf-connecting-ip`, host esterno) rispetto a **Home Assistant Ingress** e **LAN locale** (che mantengono accesso diretto senza attrito).
+  - Nuova schermata di login per accessi remoti con 3 modalità supportate:
+    1. **Username & Password di Home Assistant** (verifica diretta contro `/auth/login_flow` di Home Assistant locale);
+    2. **Long-Lived Access Token di Home Assistant** (ideale per account con 2FA attiva);
+    3. **Chiave Famiglia ChoreQuest (`cq_...`)** generata automaticamente e consultabile/rigenerabile in `Admin ➔ Regole`.
+  - Sessioni persistenti sicure (cookie `HttpOnly; SameSite=Lax; Secure` valido 90 giorni).
+- **App Android v2.11.0 con Supporto Remoto & Autenticazione**:
+  - Aggiornata e ricompilata `ChoreQuest.apk` (v2.11.0, firmata con la stessa chiave per aggiornamento diretto) con campo **🔑 Chiave Famiglia** nelle impostazioni dell'app: autentica automaticamente sia la WebView sia il servizio notifiche in background (`NotificationService`) anche su URL esterno `/chorequest` in 4G/5G!
+
+---
+
 ## [2.10.1] - 2026-12-07
 
 ### 🐛 Correzioni Bug

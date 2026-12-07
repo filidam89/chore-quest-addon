@@ -130,6 +130,10 @@ public class NotificationService extends Service {
             conn.setConnectTimeout(6000);
             conn.setReadTimeout(6000);
             conn.setRequestMethod("GET");
+            String token = Prefs.getAccessToken(this);
+            if (!token.isEmpty()) {
+                conn.setRequestProperty("X-ChoreQuest-Token", token);
+            }
 
             if (conn.getResponseCode() == 200) {
                 BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));

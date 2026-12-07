@@ -10,6 +10,7 @@ public class Prefs {
     private static final String KEY_MEMBER_NAME = "member_name";
     private static final String KEY_NOTIF_ENABLED = "notif_enabled";
     private static final String KEY_LAST_TS = "last_seen_ts";
+    private static final String KEY_ACCESS_TOKEN = "access_token";
 
     private static SharedPreferences get(Context ctx) {
         return ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE);
@@ -60,5 +61,14 @@ public class Prefs {
 
     public static void setLastSeenTs(Context ctx, long ts) {
         get(ctx).edit().putLong(KEY_LAST_TS, ts).apply();
+    }
+
+    public static String getAccessToken(Context ctx) {
+        String t = get(ctx).getString(KEY_ACCESS_TOKEN, "");
+        return t == null ? "" : t.trim();
+    }
+
+    public static void setAccessToken(Context ctx, String token) {
+        get(ctx).edit().putString(KEY_ACCESS_TOKEN, token == null ? "" : token.trim()).apply();
     }
 }

@@ -32,6 +32,7 @@ import java.util.List;
 
 public class SettingsActivity extends Activity {
     private EditText urlInput;
+    private EditText tokenInput;
     private TextView statusLabel;
     private Spinner memberSpinner;
     private Switch notifSwitch;
@@ -67,17 +68,30 @@ public class SettingsActivity extends Activity {
         sub.setPadding(0, dp(6), 0, dp(22));
         root.addView(sub);
 
-        root.addView(makeLabel("Indirizzo Server ChoreQuest (IP locale o HTTPS)"));
+        root.addView(makeLabel("Indirizzo Server ChoreQuest (es. https://home.filippodambrosio.it/chorequest o http://192.168.1.x:9006)"));
         urlInput = new EditText(this);
-        urlInput.setHint("http://192.168.1.100:9006");
+        urlInput.setHint("https://home.filippodambrosio.it/chorequest");
         urlInput.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
         urlInput.setTextColor(Color.WHITE);
         urlInput.setHintTextColor(Color.parseColor("#64748B"));
         urlInput.setPadding(dp(14), dp(12), dp(14), dp(12));
         urlInput.setBackground(makeRoundedBg("#1E293B", "#334155"));
         String savedUrl = Prefs.getServerUrl(this);
-        urlInput.setText(savedUrl.isEmpty() ? "http://192.168.1." : savedUrl);
+        urlInput.setText(savedUrl.isEmpty() ? "https://home.filippodambrosio.it/chorequest" : savedUrl);
         root.addView(urlInput);
+
+        TextView tokenLbl = makeLabel("🔑 Chiave Famiglia (richiesta da esterno / opzionale in LAN)");
+        tokenLbl.setPadding(0, dp(14), 0, dp(6));
+        root.addView(tokenLbl);
+        tokenInput = new EditText(this);
+        tokenInput.setHint("cq_... (copiala da ChoreQuest -> Admin -> Regole)");
+        tokenInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        tokenInput.setTextColor(Color.WHITE);
+        tokenInput.setHintTextColor(Color.parseColor("#64748B"));
+        tokenInput.setPadding(dp(14), dp(12), dp(14), dp(12));
+        tokenInput.setBackground(makeRoundedBg("#1E293B", "#334155"));
+        tokenInput.setText(Prefs.getAccessToken(this));
+        root.addView(tokenInput);
 
         Button verifyBtn = makeButton("🔍 Verifica Connessione & Carica Membri", "#4F46E5");
         LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(
@@ -155,15 +169,27 @@ public class SettingsActivity extends Activity {
             urlInput.setText(rawUrl);
         }
         final String finalUrl = rawUrl;
+        final String finalToken = tokenInput.getText().toString().trim();
         statusLabel.setText("⏳ Connessione in corso a " + finalUrl + "...");
         statusLabel.setTextColor(Color.parseColor("#FBBF24"));
 
         new Thread(() -> {
             try {
                 HttpURLConnection conn = (HttpURLConnection) new URL(finalUrl + "/api/app/ping").openConnection();
-                conn.setConnectTimeout(5000);
-                conn.setReadTimeout(5000);
+                conn.setConnectTimeout(6000);
+                conn.setReadTimeout(6000);
+                if (!finalToken.isEmpty()) {
+                    conn.setRequestProperty("X-ChoreQuest-Token", finalToken);
+                }
                 int code = conn.getResponseCode();
+                if (code == 401) {
+                    runOnUiThread(() -> {
+                        statusLabel.setText("🔒 Accesso protetto: inserisci la Chiave Famiglia (da Admin -> Regole)!");
+                        statusLabel.setTextColor(Color.parseColor("#FBBF24"));
+                    });
+                    conn.disconnect();
+                    return;
+                }
                 if (code == 200) {
                     BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
                     StringBuilder sb = new StringBuilder();
@@ -234,6 +260,7 @@ public class SettingsActivity extends Activity {
         boolean notifOn = notifSwitch.isChecked();
 
         Prefs.setServerUrl(this, rawUrl);
+        Prefs.setAccessToken(this, tokenInput.getText().toString().trim());
         Prefs.setMemberId(this, mId);
         Prefs.setMemberName(this, mName);
         Prefs.setNotificationsEnabled(this, notifOn);

@@ -1,14 +1,25 @@
-# 🏆 ChoreQuest (v2.10.1)
+# 🏆 ChoreQuest (v2.11.0)
 
 > **Add-on Ufficiale Home Assistant per la Gamification e Gestione delle Faccende di Casa e Famiglia**
 
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Add--on-blue.svg)
-![Version](https://img.shields.io/badge/Version-2.10.1-emerald.svg)
+![Version](https://img.shields.io/badge/Version-2.11.0-emerald.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 
 ---
 
-## ✨ Novità & Funzionalità Chiave v2.10.0
+## ✨ Novità & Funzionalità Chiave v2.11.0
+
+- 🌐 **Accesso Esterno su Subpath `/chorequest` (Zero Nuovi Sottodomini):**
+  - Supporto nativo per `https://<tuo-dominio>/chorequest` tramite Cloudflare Tunnel Path o Reverse Proxy, senza aprire porte extra.
+- 🔒 **Autenticazione Home Assistant Integrata:**
+  - Protegge automaticamente gli accessi provenienti da Internet/Cloudflare (lasciando diretto l'accesso da Home Assistant Ingress e LAN) con login tramite **credenziali Home Assistant**, **Long-Lived Token HA** o **Chiave Famiglia (`cq_...`)**.
+- 📱 **App Android v2.11.0 Remota (4G/5G + Wi-Fi):**
+  - Supporto completo a URL esterni con subpath `/chorequest` e autenticazione tramite Chiave Famiglia sia per l'interfaccia sia per le notifiche indipendenti in background.
+
+---
+
+## 🚀 Novità Versione Precedente v2.10.0 / v2.10.1
 
 - 📌 **Notifiche Persistenti ("Da fare il..." vs "Da fare entro il..."):**
   - Nuova policy **`📌 Persistente`** per Task Singoli e Routine: ricorda ogni giorno nei riepiloghi mattutini e serali i compiti ancora in sospeso finché non vengono completati o non scadono.

@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const https = require('https');
+const crypto = require('crypto');
 const { URL } = require('url');
 
 // Universal fetch polyfill for Node.js environments lacking global fetch (e.g. Node < 18 on Alpine 3.16)
@@ -104,6 +105,88 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
+
+// Supporto nativo per subpath /chorequest (es. Cloudflare Tunnel Path: chorequest senza strip)
+app.use((req, res, next) => {
+  const qIdx = req.url.indexOf('?');
+  const rawPath = qIdx >= 0 ? req.url.slice(0, qIdx) : req.url;
+  const rawQuery = qIdx >= 0 ? req.url.slice(qIdx) : '';
+
+  if (rawPath === '/chorequest') {
+    return res.redirect(302, `/chorequest/${rawQuery}`);
+  }
+  if (rawPath.startsWith('/chorequest/')) {
+    req.url = rawPath.slice('/chorequest'.length) + rawQuery;
+    req.isChorequestSubpath = true;
+  }
+  next();
+});
+
+// Helper: Parse cookies senza dipendenze esterne
+function parseCookies(cookieHeader) {
+  const list = {};
+  if (!cookieHeader) return list;
+  cookieHeader.split(';').forEach(cookie => {
+    const parts = cookie.split('=');
+    const k = parts.shift()?.trim();
+    if (k) list[k] = decodeURIComponent(parts.join('=').trim());
+  });
+  return list;
+}
+
+function isHaIngressRequest(req) {
+  return !!(req.headers['x-ingress-path'] || req.headers['x-hass-user-id'] || req.headers['x-hass-source'] === 'core.ingress');
+}
+
+function isExternalRequest(req) {
+  if (isHaIngressRequest(req)) return false;
+  if (req.headers['cf-connecting-ip'] || req.headers['cf-ray']) return true;
+  const fwdHost = (req.headers['x-forwarded-host'] || req.headers['host'] || '').toLowerCase();
+  if (fwdHost && !fwdHost.startsWith('localhost') && !fwdHost.startsWith('127.') && !fwdHost.startsWith('192.168.') && !fwdHost.startsWith('10.') && !fwdHost.startsWith('homeassistant.local') && !/^172\.(1[6-9]|2\d|3[0-1])\./.test(fwdHost)) {
+    return true;
+  }
+  return false;
+}
+
+function getAuthTokenFromReq(req) {
+  const cookies = parseCookies(req.headers.cookie);
+  if (cookies.cq_session) return cookies.cq_session;
+  const hdr = req.headers['x-chorequest-token'];
+  if (hdr && typeof hdr === 'string') return hdr.trim();
+  const auth = req.headers['authorization'];
+  if (auth && auth.startsWith('Bearer ')) return auth.slice(7).trim();
+  if (req.query && req.query.cq_token) return String(req.query.cq_token).trim();
+  return null;
+}
+
+function isValidAuthToken(token) {
+  if (!token || !appData?.settings?.external_auth) return false;
+  const cfg = appData.settings.external_auth;
+  if (cfg.access_key && token === cfg.access_key) return true;
+  const sessions = cfg.sessions || [];
+  const now = Date.now();
+  return sessions.some(s => s.token === token && (!s.expires_at || s.expires_at > now));
+}
+
+// Middleware Protezione Accesso Esterno (Cloudflare / Internet) con Login Home Assistant
+app.use((req, res, next) => {
+  if (typeof appData === 'undefined' || !appData) return next();
+  const cfg = appData.settings?.external_auth;
+  if (!cfg || cfg.enabled === false) return next();
+
+  const external = isExternalRequest(req);
+  const mustAuth = external || (cfg.require_in_lan === true && !isHaIngressRequest(req));
+  if (!mustAuth) return next();
+
+  // Endpoint e asset sempre accessibili per consentire il login
+  if (!req.path.startsWith('/api/')) return next();
+  if (req.path.startsWith('/api/auth/')) return next();
+
+  const token = getAuthTokenFromReq(req);
+  if (isValidAuthToken(token)) return next();
+
+  return res.status(401).json({ error: "Autenticazione richiesta", auth_required: true });
+});
 
 // Serve static frontend
 app.use(express.static(path.join(__dirname, 'public')));
@@ -216,6 +299,21 @@ function loadData() {
       if (!data.settings.leaderboard_period_mode) data.settings.leaderboard_period_mode = "calendar";
       if (!data.settings.theme_mode) data.settings.theme_mode = "auto";
 
+      // External Access & Home Assistant Auth migration
+      if (!data.settings.external_auth) {
+        data.settings.external_auth = {
+          enabled: true,
+          require_in_lan: false,
+          access_key: `cq_${crypto.randomBytes(18).toString('hex')}`,
+          sessions: []
+        };
+      } else {
+        if (data.settings.external_auth.enabled === undefined) data.settings.external_auth.enabled = true;
+        if (data.settings.external_auth.require_in_lan === undefined) data.settings.external_auth.require_in_lan = false;
+        if (!data.settings.external_auth.access_key) data.settings.external_auth.access_key = `cq_${crypto.randomBytes(18).toString('hex')}`;
+        if (!Array.isArray(data.settings.external_auth.sessions)) data.settings.external_auth.sessions = [];
+      }
+
       // Notifications settings migration
       if (!data.settings.notifications) {
         data.settings.notifications = { ...defaultNotificationsSettings };
@@ -290,6 +388,12 @@ function loadData() {
       leaderboard_period_mode: "calendar",
       primary_score_display: "weekly",
       theme_mode: "auto",
+      external_auth: {
+        enabled: true,
+        require_in_lan: false,
+        access_key: `cq_${crypto.randomBytes(18).toString('hex')}`,
+        sessions: []
+      },
       notifications: defaultNotificationsSettings
     },
     members: {
@@ -3683,6 +3787,205 @@ app.get('/api/deep_link/pending', (req, res) => {
     has_pending: true,
     deep_link: entry.deep_link,
     title: entry.title
+  });
+});
+
+// ==================== HOME ASSISTANT EXTERNAL AUTH API ====================
+
+async function verifyHomeAssistantCredentials(username, password) {
+  const haCoreUrls = [
+    "http://homeassistant:8123",
+    "http://supervisor/core"
+  ];
+  const customUrl = appData?.settings?.notifications?.ha_url;
+  if (customUrl && customUrl.trim()) {
+    haCoreUrls.unshift(customUrl.trim().replace(/\/$/, ''));
+  }
+
+  for (const base of haCoreUrls) {
+    try {
+      // Step 1: avvia login_flow su Home Assistant
+      const initRes = await fetch(`${base}/auth/login_flow`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: `${base}/`,
+          handler: ["homeassistant", null],
+          redirect_uri: `${base}/`
+        }),
+        signal: AbortSignal.timeout(4000)
+      });
+      if (!initRes.ok) continue;
+      const initData = await initRes.json();
+      if (!initData || !initData.flow_id) continue;
+
+      // Step 2: invia username e password
+      const stepRes = await fetch(`${base}/auth/login_flow/${initData.flow_id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: `${base}/`,
+          username: username.trim(),
+          password: password
+        }),
+        signal: AbortSignal.timeout(4000)
+      });
+      if (!stepRes.ok) continue;
+      const stepData = await stepRes.json();
+
+      // Se HA risponde create_entry (login riuscito!) o richiede MFA (credenziali corrette ma 2FA attiva)
+      if (stepData.type === 'create_entry') {
+        return { ok: true, user: username.trim() };
+      }
+      if (stepData.step_id === 'mfa') {
+        return { ok: false, mfa_required: true, error: "Il tuo account Home Assistant ha l'autenticazione a 2 fattori (2FA) attiva: usa un Long-Lived Access Token di Home Assistant oppure la Chiave Rapida Famiglia." };
+      }
+      return { ok: false, error: "Username o password Home Assistant non validi." };
+    } catch (e) {
+      // Prova il prossimo URL HA
+    }
+  }
+  return { ok: false, error: "Impossibile contattare il server di autenticazione Home Assistant. Usa la Chiave Rapida Famiglia." };
+}
+
+async function verifyHomeAssistantLongLivedToken(haToken) {
+  const haCoreUrls = [
+    "http://homeassistant:8123",
+    "http://127.0.0.1:8123"
+  ];
+  const customUrl = appData?.settings?.notifications?.ha_url;
+  if (customUrl && customUrl.trim()) {
+    haCoreUrls.unshift(customUrl.trim().replace(/\/$/, ''));
+  }
+
+  for (const base of haCoreUrls) {
+    try {
+      const res = await fetch(`${base}/api/`, {
+        headers: { 'Authorization': `Bearer ${haToken.trim()}` },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (res.ok) {
+        return { ok: true, user: "Home Assistant Token" };
+      }
+    } catch (e) {}
+  }
+  return { ok: false, error: "Long-Lived Access Token Home Assistant non valido." };
+}
+
+// API: Stato autenticazione corrente
+app.get('/api/auth/status', (req, res) => {
+  const cfg = appData?.settings?.external_auth || { enabled: true, require_in_lan: false };
+  const external = isExternalRequest(req);
+  const ingress = isHaIngressRequest(req);
+  const mustAuth = (cfg.enabled !== false) && (external || (cfg.require_in_lan === true && !ingress));
+  const token = getAuthTokenFromReq(req);
+  const authenticated = !mustAuth || isValidAuthToken(token);
+
+  res.json({
+    external,
+    ingress,
+    auth_required: mustAuth && !authenticated,
+    authenticated,
+    protection_enabled: cfg.enabled !== false,
+    require_in_lan: cfg.require_in_lan === true
+  });
+});
+
+// API: Login (Credenziali Home Assistant, Long-Lived Token HA, o Chiave Rapida Famiglia)
+app.post('/api/auth/login', async (req, res) => {
+  const { username, password, ha_token, access_key } = req.body || {};
+  const cfg = appData.settings.external_auth;
+  let verifiedUser = null;
+
+  if (access_key && typeof access_key === 'string' && access_key.trim()) {
+    if (cfg.access_key && access_key.trim() === cfg.access_key) {
+      verifiedUser = "Chiave Famiglia";
+    } else {
+      return res.status(401).json({ error: "Chiave di accesso non valida." });
+    }
+  } else if (ha_token && typeof ha_token === 'string' && ha_token.trim()) {
+    const check = await verifyHomeAssistantLongLivedToken(ha_token);
+    if (!check.ok) return res.status(401).json({ error: check.error });
+    verifiedUser = check.user;
+  } else if (username && password) {
+    const check = await verifyHomeAssistantCredentials(username, password);
+    if (!check.ok) return res.status(401).json({ error: check.error, mfa_required: !!check.mfa_required });
+    verifiedUser = check.user;
+  } else {
+    return res.status(400).json({ error: "Inserisci credenziali Home Assistant, Long-Lived Token o Chiave Famiglia." });
+  }
+
+  const sessionToken = `cqs_${crypto.randomBytes(24).toString('hex')}`;
+  const now = Date.now();
+  const expiresAt = now + (90 * 24 * 60 * 60 * 1000); // 90 giorni
+
+  if (!Array.isArray(cfg.sessions)) cfg.sessions = [];
+  cfg.sessions = cfg.sessions.filter(s => !s.expires_at || s.expires_at > now);
+  cfg.sessions.push({
+    token: sessionToken,
+    user: verifiedUser,
+    created_at: new Date(now).toISOString(),
+    expires_at: expiresAt
+  });
+  if (cfg.sessions.length > 30) cfg.sessions = cfg.sessions.slice(-30);
+  saveData(appData);
+
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https' || !!req.headers['cf-ray'];
+  const cookieAttrs = [
+    `cq_session=${encodeURIComponent(sessionToken)}`,
+    'HttpOnly',
+    'SameSite=Lax',
+    'Path=/',
+    `Max-Age=${90 * 24 * 60 * 60}`
+  ];
+  if (isHttps) cookieAttrs.push('Secure');
+  res.setHeader('Set-Cookie', cookieAttrs.join('; '));
+
+  res.json({
+    status: "ok",
+    user: verifiedUser,
+    token: sessionToken
+  });
+});
+
+// API: Logout
+app.post('/api/auth/logout', (req, res) => {
+  const token = getAuthTokenFromReq(req);
+  if (token && appData?.settings?.external_auth?.sessions) {
+    appData.settings.external_auth.sessions = appData.settings.external_auth.sessions.filter(s => s.token !== token);
+    saveData(appData);
+  }
+  res.setHeader('Set-Cookie', 'cq_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
+  res.json({ status: "logged_out" });
+});
+
+// API: Impostazioni sicurezza accesso esterno (protetta dal middleware auth se da esterno)
+app.get('/api/security/settings', (req, res) => {
+  const cfg = appData.settings.external_auth;
+  const now = Date.now();
+  const activeSessions = (cfg.sessions || []).filter(s => !s.expires_at || s.expires_at > now).length;
+  res.json({
+    enabled: cfg.enabled !== false,
+    require_in_lan: cfg.require_in_lan === true,
+    access_key: cfg.access_key,
+    active_sessions: activeSessions
+  });
+});
+
+app.post('/api/security/settings', (req, res) => {
+  const { enabled, require_in_lan, regenerate_key, revoke_sessions } = req.body || {};
+  const cfg = appData.settings.external_auth;
+  if (enabled !== undefined) cfg.enabled = !!enabled;
+  if (require_in_lan !== undefined) cfg.require_in_lan = !!require_in_lan;
+  if (regenerate_key) cfg.access_key = `cq_${crypto.randomBytes(18).toString('hex')}`;
+  if (revoke_sessions) cfg.sessions = [];
+  saveData(appData);
+  res.json({
+    status: "saved",
+    enabled: cfg.enabled,
+    require_in_lan: cfg.require_in_lan,
+    access_key: cfg.access_key,
+    active_sessions: (cfg.sessions || []).length
   });
 });
 

@@ -107,22 +107,32 @@ public class MainActivity extends Activity {
         String baseUrl = Prefs.getServerUrl(this);
         if (baseUrl.isEmpty() || webView == null) return;
 
-        String targetUrl = baseUrl;
+        // Assicura lo slash finale prima dei query params (fondamentale per subpath /chorequest/)
+        String targetUrl = baseUrl + "/";
+        StringBuilder qs = new StringBuilder();
+        String token = Prefs.getAccessToken(this);
+        if (!token.isEmpty()) {
+            try {
+                qs.append("cq_token=").append(URLEncoder.encode(token, "UTF-8"));
+            } catch (Exception ignored) {}
+        }
         if (intent != null && intent.hasExtra("cq_dl")) {
             try {
                 String dl = intent.getStringExtra("cq_dl");
                 String id = intent.getStringExtra("cq_id");
                 String member = intent.getStringExtra("cq_member");
-                StringBuilder sb = new StringBuilder(baseUrl);
-                sb.append("?cq_dl=").append(URLEncoder.encode(dl == null ? "" : dl, "UTF-8"));
+                if (qs.length() > 0) qs.append("&");
+                qs.append("cq_dl=").append(URLEncoder.encode(dl == null ? "" : dl, "UTF-8"));
                 if (id != null && !id.isEmpty()) {
-                    sb.append("&cq_id=").append(URLEncoder.encode(id, "UTF-8"));
+                    qs.append("&cq_id=").append(URLEncoder.encode(id, "UTF-8"));
                 }
                 if (member != null && !member.isEmpty()) {
-                    sb.append("&cq_member=").append(URLEncoder.encode(member, "UTF-8"));
+                    qs.append("&cq_member=").append(URLEncoder.encode(member, "UTF-8"));
                 }
-                targetUrl = sb.toString();
             } catch (Exception ignored) {}
+        }
+        if (qs.length() > 0) {
+            targetUrl = targetUrl + "?" + qs.toString();
         }
         webView.loadUrl(targetUrl);
     }
