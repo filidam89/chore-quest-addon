@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <title>ChoreQuest - Gamified Home & Family Chores</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -64,7 +67,7 @@
         <div>
           <h1 class="font-extrabold text-lg sm:text-xl text-slate-900 dark:text-white leading-tight flex items-center gap-1.5">
             <span>ChoreQuest</span>
-            <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/80 px-1.5 py-0.5 rounded-md border border-indigo-200/50 dark:border-indigo-800/50">v2.9.1</span>
+            <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/80 px-1.5 py-0.5 rounded-md border border-indigo-200/50 dark:border-indigo-800/50">v2.10.0</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400 font-semibold flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -293,6 +296,56 @@
             <option value="calendar">📅 Calendario Naturale (Oggi, Settimana, Mese, Anno)</option>
             <option value="rolling">⏳ Mobile / Ultime Ore (Ultime 24h, 7gg, 30gg, 365gg)</option>
           </select>
+        </div>
+      </div>
+
+      <!-- SEZIONE APP ANDROID NATIVA & NOTIFICHE INDIPENDENTI DA HOME ASSISTANT -->
+      <div class="mt-4 p-5 bg-gradient-to-br from-emerald-50 via-teal-50/60 to-indigo-50 dark:from-emerald-950/30 dark:via-slate-800/80 dark:to-indigo-950/30 rounded-3xl border border-emerald-200 dark:border-emerald-800/60 space-y-4">
+        <div class="flex items-start justify-between flex-wrap gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-2xl shadow-sm shrink-0">
+              <i class="mdi mdi-android"></i>
+            </div>
+            <div>
+              <h4 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                <span>📱 App Android ChoreQuest (Notifiche Indipendenti)</span>
+                <span id="android-apk-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">Verifica APK...</span>
+              </h4>
+              <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                Installa l'app nativa Android sui telefoni di casa per usare ChoreQuest a schermo intero, ricevere notifiche autonome senza dipendere da Home Assistant e aprire direttamente il task cliccando la notifica!
+              </p>
+            </div>
+          </div>
+          <button type="button" onclick="downloadAndroidApk()" id="btn-download-android-apk" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-2xl shadow-md transition flex items-center gap-2 shrink-0 cursor-pointer">
+            <i class="mdi mdi-download text-base"></i>
+            <span>Scarica App Android (.apk)</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div class="p-3.5 bg-white/80 dark:bg-slate-900/80 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-1.5">
+            <div class="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400">🔗 Indirizzo Server da inserire nell'App Android:</div>
+            <div class="flex items-center gap-2">
+              <input id="android-server-url-hint" type="text" readonly class="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-indigo-700 dark:text-indigo-300" value="http://homeassistant.local:9006">
+              <button type="button" onclick="copyAndroidServerUrl()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shrink-0 cursor-pointer">Copia</button>
+            </div>
+            <div class="text-[10px] text-slate-500 dark:text-slate-400">Usa l'IP locale del tuo Home Assistant sulla porta <b id="android-server-port-label">9006</b> (es. <code>http://192.168.1.x:9006</code>) oppure il tuo URL esterno HTTPS se esposto.</div>
+          </div>
+
+          <div class="p-3.5 bg-white/80 dark:bg-slate-900/80 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+            <div class="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400">🧪 Testa Notifica Indipendente + Deep Link sull'App:</div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <select id="android-test-type" class="flex-1 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold">
+                <option value="task_assigned">📋 Apri Task Singolo (Deep Link)</option>
+                <option value="overdue">🚨 Apri Elenco Scadute</option>
+                <option value="daily_focus">🌟 Apri Giornata del...</option>
+              </select>
+              <button type="button" onclick="sendAndroidAppTestNotification()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs rounded-xl shadow transition flex items-center gap-1 cursor-pointer">
+                <i class="mdi mdi-bell-ring"></i> <span>Invia ad App</span>
+              </button>
+            </div>
+            <div class="text-[10px] text-slate-500 dark:text-slate-400">La notifica verrà recapitata ai telefoni con l'App ChoreQuest attiva entro pochi secondi (senza passare da HA).</div>
+          </div>
         </div>
       </div>
     </div>
@@ -849,7 +902,29 @@
         <!-- Info & Reschedule -->
         <div class="bg-slate-50 dark:bg-slate-800/80 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
           <div class="text-xs text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between"><span>Assegnato a: <b id="modal-notes-assigned" class="text-slate-800 dark:text-slate-200">-</b></span><span>Inserito: <b id="modal-notes-created" class="text-slate-800 dark:text-slate-200">-</b></span></div>
-          <div class="pt-2 border-t border-slate-200/60 dark:border-slate-700"><label class="block text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase mb-1">📅 Sposta / Modifica Data Scadenza:</label><input id="modal-notes-due-date" type="date" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-200"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-700">
+            <div>
+              <label class="block text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase mb-1">📅 Data Scadenza:</label>
+              <input id="modal-notes-due-date" type="date" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-200">
+            </div>
+            <div>
+              <label class="block text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase mb-1">⏳ Modalità Scadenza:</label>
+              <select id="modal-notes-due-mode" onchange="onModalNotesDueModeChange(this.value)" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-200">
+                <option value="on_date">📅 Da fare IL giorno scelto</option>
+                <option value="by_date">⏳ Da fare ENTRO il giorno scelto</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase mb-1">🔔 Criterio Notifiche:</label>
+            <select id="modal-notes-notif-policy" class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-200">
+              <option value="persistente">📌 Persistente (promemoria ogni giorno finché in sospeso / entro il...)</option>
+              <option value="scadenza">🔔 Giorno di scadenza e se scaduta (Default)</option>
+              <option value="preavviso">⏰ Preavviso (1 gg prima), scadenza e se scaduta</option>
+              <option value="scaduta">🚨 Solo se scaduta / urgente</option>
+              <option value="nulla">🔕 Nessuna notifica (Disattivata)</option>
+            </select>
+          </div>
         </div>
 
         <!-- ✂️ SPLIT TASK SECTION (Esegui parte e lascia il resto in sospeso con nuovo nome) -->
@@ -1013,16 +1088,24 @@
         <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">Cosa c'è da fare?</label><input id="quick-task-title" type="text" required placeholder="Es. Comprare il latte, Chiamare idraulico..." class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-indigo-500"></div>
         <div class="grid grid-cols-2 gap-3">
           <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">📅 Data Scadenza</label><input id="quick-task-date" type="date" required class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-800 dark:text-slate-200"></div>
-          <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">Punti (Opzionali)</label><div class="flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2"><input id="quick-task-points" type="number" value="0" min="0" max="200" class="w-full bg-transparent text-xs text-center font-extrabold outline-none text-slate-800 dark:text-slate-100"><span class="text-xs font-bold text-slate-400 select-none ml-1">pt</span></div></div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">⏳ Tipo Scadenza</label>
+            <select id="quick-task-due-mode" onchange="onQuickTaskDueModeChange(this.value)" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold text-slate-800 dark:text-slate-200">
+              <option value="on_date">📅 Da fare IL (giorno esatto)</option>
+              <option value="by_date">⏳ Da fare ENTRO IL (promemoria continuo)</option>
+            </select>
+          </div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">📁 Categoria</label><select id="quick-task-category" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold"></select></div>
-          <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">⭐ Priorità</label><select id="quick-task-priority" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold"><option value="medium">Media (Default)</option><option value="high">⭐ Alta</option><option value="urgent">🔥 Urgente</option><option value="low">🟢 Bassa</option></select></div>
+        <div class="grid grid-cols-3 gap-3">
+          <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">Punti</label><div class="flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-2"><input id="quick-task-points" type="number" value="0" min="0" max="200" class="w-full bg-transparent text-xs text-center font-extrabold outline-none text-slate-800 dark:text-slate-100"><span class="text-xs font-bold text-slate-400 select-none ml-1">pt</span></div></div>
+          <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">📁 Categoria</label><select id="quick-task-category" class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold"></select></div>
+          <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">⭐ Priorità</label><select id="quick-task-priority" class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold"><option value="medium">Media</option><option value="high">⭐ Alta</option><option value="urgent">🔥 Urgente</option><option value="low">🟢 Bassa</option></select></div>
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">🔔 Criterio Notifiche Home Assistant</label>
+          <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">🔔 Criterio Notifiche (HA & App Android)</label>
           <select id="quick-task-notif-policy" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold">
             <option value="scadenza">🔔 Giorno di scadenza e se scaduta (Default)</option>
+            <option value="persistente">📌 Persistente (promemoria ogni giorno finché in sospeso / entro il...)</option>
             <option value="preavviso">⏰ Preavviso (1 gg prima), scadenza e se scaduta</option>
             <option value="scaduta">🚨 Solo se scaduta / urgente</option>
             <option value="nulla">🔕 Nessuna notifica (Disattivata)</option>
@@ -1244,6 +1327,7 @@
             <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">🔔 Criterio Notifiche</label>
             <select id="rout-edit-notif-policy" class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold">
               <option value="scadenza">🔔 Giorno scadenza e scaduta (Default)</option>
+              <option value="persistente">📌 Persistente (ricorda ogni giorno finché non svolta)</option>
               <option value="preavviso">⏰ Preavviso, scadenza e scaduta</option>
               <option value="scaduta">🚨 Solo se scaduta / urgente</option>
               <option value="nulla">🔕 Nessuna notifica</option>
@@ -1667,6 +1751,8 @@
       if (editMember) editMember.value = name;
     }
 
+    let initialDeepLinkProcessed = false;
+
     async function loadStats() {
       try {
         const res = await fetch(`${apiBase}/stats`);
@@ -1675,6 +1761,10 @@
         await initActiveProfile();
         render();
         if (activeMode === 'admin') renderAdmin();
+        if (!initialDeepLinkProcessed) {
+          initialDeepLinkProcessed = true;
+          checkInitialDeepLink();
+        }
       } catch (e) {
         console.error("Errore caricamento dati:", e);
       }
@@ -1702,6 +1792,7 @@
         if (sec) sec.classList.toggle('hidden', t !== tabName);
       });
       if (tabName === 'daily_focus') renderAdminDailyFocus();
+      if (tabName === 'settings') loadAndroidAppInfo();
       if (tabName === 'notifications') loadNotificationSettings();
       if (tabName === 'updates') checkForUpdatesLive();
     }
@@ -2341,17 +2432,26 @@
           filteredPendingTasks.forEach(t => {
             const assignedText = Array.isArray(t.assigned_to) ? (t.assigned_to.includes('all') ? 'Famiglia' : t.assigned_to.join(', ')) : t.assigned_to;
             const ptsText = t.points > 0 ? `(+${t.points} pt)` : '';
-            const statusIcon = t.is_future ? '📅' : '⚠️';
-            let dateBadge = t.is_future ? `<span class="text-sky-700 dark:text-sky-400 font-bold">Scade tra ${t.days_until}gg (${t.due_date})</span>` : (t.due_date && t.due_date === new Date().toISOString().split('T')[0] ? `<span class="text-amber-700 dark:text-amber-400 font-bold">Scade Oggi</span>` : `<span class="text-rose-700 dark:text-rose-400 font-bold">Inserito ${t.elapsed_days === 0 ? 'Oggi' : t.elapsed_days + 'gg fa'}</span>`);
+            const isPersistent = t.notification_policy === 'persistente';
+            const isByDate = t.due_mode === 'by_date' || isPersistent;
+            const statusIcon = isPersistent ? '📌' : (t.is_future ? '📅' : '⚠️');
+            const duePrefix = isByDate ? 'Entro' : 'Scade';
+            let dateBadge = t.is_future
+              ? `<span class="text-sky-700 dark:text-sky-400 font-bold">${duePrefix} tra ${t.days_until}gg (${t.due_date})</span>`
+              : (t.due_date && t.due_date === new Date().toISOString().split('T')[0]
+                ? `<span class="text-amber-700 dark:text-amber-400 font-bold">Scade Oggi</span>`
+                : `<span class="text-rose-700 dark:text-rose-400 font-bold">Scaduto (${t.due_date || ''})</span>`);
+            const persistentBadge = isPersistent ? `<span class="text-[10px] font-extrabold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-800 px-1.5 py-0.2 rounded">📌 Persistente</span>` : '';
 
             pendingBox.innerHTML += `
               <div onclick="openTaskNotesModal('${t.id}')" title="Clicca per visualizzare note, modificare o splittare questo task" class="p-3.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl flex items-center justify-between gap-3 text-xs hover:border-indigo-400 dark:hover:border-indigo-500 hover:shadow-xs transition cursor-pointer group">
                 <div class="flex items-center gap-3 overflow-hidden flex-1">
                   <span class="text-2xl shrink-0 group-hover:scale-110 transition">${statusIcon}</span>
                   <div class="truncate">
-                    <div class="font-extrabold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
+                    <div class="font-extrabold text-slate-900 dark:text-white truncate flex items-center gap-1.5 flex-wrap">
                       <span>${t.title}</span>
                       <span class="text-indigo-600 dark:text-indigo-400 font-bold">${ptsText}</span>
+                      ${persistentBadge}
                       ${t.category ? `<span class="text-[10px] font-semibold text-slate-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1 rounded">${t.category}</span>` : ''}
                       ${getPriorityBadge(t.priority)}
                     </div>
@@ -2665,11 +2765,32 @@
       } catch (e) {}
     }
 
+    function onQuickTaskDueModeChange(mode) {
+      const policyEl = document.getElementById('quick-task-notif-policy');
+      if (!policyEl) return;
+      if (mode === 'by_date') {
+        policyEl.value = 'persistente';
+      } else if (policyEl.value === 'persistente') {
+        policyEl.value = 'scadenza';
+      }
+    }
+
+    function onModalNotesDueModeChange(mode) {
+      const policyEl = document.getElementById('modal-notes-notif-policy');
+      if (!policyEl) return;
+      if (mode === 'by_date') {
+        policyEl.value = 'persistente';
+      } else if (policyEl.value === 'persistente') {
+        policyEl.value = 'scadenza';
+      }
+    }
+
     // ==================== QUICK TASK POPUP ASSIGNMENT ====================
     function initiateQuickTaskAssignment(e) {
       e.preventDefault();
       const title = document.getElementById('quick-task-title').value.trim();
       const date = document.getElementById('quick-task-date').value;
+      const due_mode = document.getElementById('quick-task-due-mode')?.value || 'on_date';
       const pts = parseInt(document.getElementById('quick-task-points').value) || 0;
       const category = document.getElementById('quick-task-category').value || 'Varie';
       const priority = document.getElementById('quick-task-priority').value || 'medium';
@@ -2677,7 +2798,7 @@
       if (!title) return;
 
       closeQuickTaskModal();
-      pendingQuickTaskPayload = { title, date, points: pts, category, priority, notification_policy };
+      pendingQuickTaskPayload = { title, date, due_mode, points: pts, category, priority, notification_policy };
 
       document.getElementById('modal-assign-task-title').textContent = `Assegna: "${title}"`;
       const singleBox = document.getElementById('modal-assign-single-buttons');
@@ -2722,7 +2843,7 @@
 
     async function confirmTaskAssignment(assignedList) {
       if (!pendingQuickTaskPayload) return;
-      const { title, date, points, category, priority, notification_policy } = pendingQuickTaskPayload;
+      const { title, date, due_mode, points, category, priority, notification_policy } = pendingQuickTaskPayload;
       closeAssignModal();
 
       try {
@@ -2734,6 +2855,7 @@
             assigned_to: assignedList, 
             points, 
             due_date: date, 
+            due_mode: due_mode || 'on_date',
             category: category || "Varie", 
             priority: priority || "medium", 
             notification_policy: notification_policy || "scadenza",
@@ -2763,6 +2885,12 @@
       document.getElementById('modal-notes-assigned').textContent = `${Array.isArray(task.assigned_to) ? task.assigned_to.join(', ') : task.assigned_to} (${task.category || 'Varie'})`;
       document.getElementById('modal-notes-created').textContent = formatDateTime(task.created_at);
       document.getElementById('modal-notes-due-date').value = task.due_date || '';
+      if (document.getElementById('modal-notes-due-mode')) {
+        document.getElementById('modal-notes-due-mode').value = task.due_mode || (task.notification_policy === 'persistente' ? 'by_date' : 'on_date');
+      }
+      if (document.getElementById('modal-notes-notif-policy')) {
+        document.getElementById('modal-notes-notif-policy').value = task.notification_policy || 'scadenza';
+      }
       document.getElementById('modal-new-note-text').value = '';
 
       // Initialize Split Section
@@ -2857,16 +2985,18 @@
       if (!activeEditingTaskId) return;
       const noteText = document.getElementById('modal-new-note-text').value.trim();
       const newDueDate = document.getElementById('modal-notes-due-date').value;
+      const due_mode = document.getElementById('modal-notes-due-mode')?.value || 'on_date';
+      const notification_policy = document.getElementById('modal-notes-notif-policy')?.value || 'scadenza';
       const author = document.getElementById('modal-note-author').value || currentActiveUser || 'Famiglia';
 
       try {
         await fetch(`${apiBase}/single_tasks/note`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: activeEditingTaskId, note_text: noteText, new_due_date: newDueDate, author })
+          body: JSON.stringify({ id: activeEditingTaskId, note_text: noteText, new_due_date: newDueDate, due_mode, notification_policy, author })
         });
         closeTaskNotesModal();
-        showToast("Note e data aggiornate!");
+        showToast("Task e notifiche aggiornate!");
         await loadStats();
       } catch (e) {}
     }
@@ -4578,6 +4708,190 @@
         }
       } catch (e) {
         showToast("Errore durante il ripristino", "❌");
+      }
+    }
+
+    // ==================== DEEP LINKING UNIVERSALE (NOTIFICHE HA & APP ANDROID) ====================
+
+    function highlightElementBriefly(el) {
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('ring-4', 'ring-amber-400', 'ring-offset-2');
+      setTimeout(() => {
+        el.classList.remove('ring-4', 'ring-amber-400', 'ring-offset-2');
+      }, 2800);
+    }
+
+    function handleChoreQuestDeepLink(type, id = '', memberId = '') {
+      if (!type || type === 'home') return;
+      switchMode('use');
+
+      setTimeout(() => {
+        if (type === 'single_task') {
+          const exists = (appData?.pending_single_tasks || []).some(t => t.id === id);
+          if (id && exists) {
+            openTaskNotesModal(id);
+            showToast("📋 Aperto task dalla notifica!", "🔔");
+          } else {
+            highlightElementBriefly(document.getElementById('widget-pending-tasks-container'));
+            showToast("📋 Elenco task in sospeso", "🔔");
+          }
+        } else if (type === 'routine') {
+          const exists = (appData?.routine_tasks || []).some(r => r.id === id);
+          if (id && exists) {
+            openRoutinePostponeModal(id);
+            showToast("🔄 Aperta routine dalla notifica!", "🔔");
+          } else {
+            setHomeRoutineFilter('due_default');
+            highlightElementBriefly(document.getElementById('widget-routines-container'));
+          }
+        } else if (type === 'overdue') {
+          setHomeRoutineFilter('overdue');
+          highlightElementBriefly(document.getElementById('widget-routines-container'));
+          showToast("🚨 Filtro: Faccende Scadute", "🔔");
+        } else if (type === 'due_today') {
+          setHomeRoutineFilter('due_default');
+          highlightElementBriefly(document.getElementById('widget-routines-container'));
+          showToast("📅 Attività di oggi e in scadenza", "🔔");
+        } else if (type === 'pending_tasks') {
+          highlightElementBriefly(document.getElementById('widget-pending-tasks-container'));
+          showToast("📌 Task singoli in sospeso", "🔔");
+        } else if (type === 'daily_focus') {
+          const members = Object.values(appData?.members || {});
+          let targetMember = memberId ? appData?.members?.[memberId] : null;
+          if (!targetMember && currentActiveUser) {
+            targetMember = members.find(m => m.name.toLowerCase() === currentActiveUser.toLowerCase());
+          }
+          if (!targetMember && members.length > 0) targetMember = members[0];
+          if (targetMember) {
+            openMemberHistoryModal(targetMember.id, targetMember.name);
+            showToast("🌟 Giornata del... pronta nella tua scheda!", "🔔");
+          }
+        } else if (type === 'leaderboard') {
+          openStatsModal();
+          showToast("🏆 Classifica & Statistiche", "🔔");
+        }
+      }, 250);
+    }
+
+    // Espone su window per invocazione diretta da WebView Android (onNewIntent)
+    window.handleChoreQuestDeepLink = handleChoreQuestDeepLink;
+
+    async function checkInitialDeepLink() {
+      try {
+        // 1. Controlla query string (?cq_dl=...) o hash (#cq_dl=...)
+        const searchParams = new URLSearchParams(window.location.search);
+        let dlType = searchParams.get('cq_dl');
+        let dlId = searchParams.get('cq_id') || '';
+        let dlMember = searchParams.get('cq_member') || '';
+
+        if (!dlType && window.location.hash && window.location.hash.includes('cq_dl=')) {
+          const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+          dlType = hashParams.get('cq_dl');
+          dlId = hashParams.get('cq_id') || '';
+          dlMember = hashParams.get('cq_member') || '';
+        }
+
+        // 2. Controlla document.referrer (in caso HA Ingress mantenga il query string nel parent)
+        if (!dlType && document.referrer && document.referrer.includes('cq_dl=')) {
+          try {
+            const refUrl = new URL(document.referrer);
+            dlType = refUrl.searchParams.get('cq_dl');
+            dlId = refUrl.searchParams.get('cq_id') || '';
+            dlMember = refUrl.searchParams.get('cq_member') || '';
+          } catch (e) {}
+        }
+
+        if (dlType) {
+          handleChoreQuestDeepLink(dlType, dlId, dlMember);
+          // Pulisce l'URL per evitare riaperture al refresh
+          try {
+            const cleanUrl = window.location.pathname;
+            window.history.replaceState({}, document.title, cleanUrl);
+          } catch (e) {}
+          return;
+        }
+
+        // 3. Fallback server-side per HA Ingress (se HA ha strippato i query params al click di una notifica recente)
+        const activeMemberObj = Object.values(appData?.members || {}).find(
+          m => currentActiveUser && m.name.toLowerCase() === currentActiveUser.toLowerCase()
+        );
+        const mQuery = activeMemberObj ? `?member_id=${encodeURIComponent(activeMemberObj.id)}` : '';
+        const res = await fetch(`${apiBase}/deep_link/pending${mQuery}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.has_pending && data.deep_link && data.deep_link.type) {
+            handleChoreQuestDeepLink(data.deep_link.type, data.deep_link.id || '', data.deep_link.member_id || '');
+          }
+        }
+      } catch (e) {}
+    }
+
+    // ==================== APP ANDROID NATIVA (DOWNLOAD & TEST) ====================
+
+    async function loadAndroidAppInfo() {
+      const badgeEl = document.getElementById('android-apk-badge');
+      const btnEl = document.getElementById('btn-download-android-apk');
+      const hintEl = document.getElementById('android-server-url-hint');
+      const portLabel = document.getElementById('android-server-port-label');
+
+      try {
+        const res = await fetch(`${apiBase}/app/info`);
+        const info = await res.json();
+        const port = info.direct_port || 9006;
+        if (portLabel) portLabel.textContent = port;
+        if (hintEl) {
+          const host = window.location.hostname || 'homeassistant.local';
+          hintEl.value = `http://${host}:${port}`;
+        }
+        if (badgeEl) {
+          if (info.apk_available) {
+            badgeEl.textContent = `✅ v${info.version} (${info.apk_size_kb} KB) pronta`;
+            badgeEl.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300';
+            if (btnEl) btnEl.disabled = false;
+          } else {
+            badgeEl.textContent = '⚠️ APK non trovato';
+            badgeEl.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+          }
+        }
+      } catch (e) {
+        if (badgeEl) badgeEl.textContent = 'Errore lettura info APK';
+      }
+    }
+
+    function downloadAndroidApk() {
+      window.location.href = `${apiBase}/app/download/apk`;
+      showToast("Download ChoreQuest.apk avviato!", "📱");
+    }
+
+    function copyAndroidServerUrl() {
+      const input = document.getElementById('android-server-url-hint');
+      if (!input) return;
+      input.select();
+      try {
+        navigator.clipboard.writeText(input.value);
+        showToast("Indirizzo server copiato!", "📋");
+      } catch (e) {
+        document.execCommand('copy');
+        showToast("Indirizzo server copiato!", "📋");
+      }
+    }
+
+    async function sendAndroidAppTestNotification() {
+      const testType = document.getElementById('android-test-type')?.value || 'task_assigned';
+      try {
+        const res = await fetch(`${apiBase}/app/notifications/test`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ member_id: 'all', test_type: testType })
+        });
+        if (res.ok) {
+          showToast("📱 Notifica test inviata all'App Android!", "✅");
+        } else {
+          showToast("Errore invio notifica test App", "❌");
+        }
+      } catch (e) {
+        showToast("Errore di connessione", "❌");
       }
     }
 

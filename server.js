@@ -204,6 +204,7 @@ function loadData() {
       if (!data.assigned_tasks) data.assigned_tasks = [];
       if (!data.single_tasks) data.single_tasks = [];
       if (!data.logs) data.logs = [];
+      if (!Array.isArray(data.app_notifications_queue)) data.app_notifications_queue = [];
       if (!data.settings) {
         data.settings = {
           leaderboard_period_mode: "calendar",
@@ -271,6 +272,7 @@ function loadData() {
         if (!st.notes) st.notes = [];
         if (!st.due_date) st.due_date = st.created_at ? st.created_at.split('T')[0] : todayIso;
         if (!st.notification_policy) st.notification_policy = 'scadenza';
+        if (!st.due_mode) st.due_mode = (st.notification_policy === 'persistente') ? 'by_date' : 'on_date';
       });
 
       // Ensure categories have clean sequential order without duplicate order numbers
@@ -1305,10 +1307,59 @@ async function syncToHomeAssistant() {
 
 syncToHomeAssistant();
 
-// ==================== HOME ASSISTANT NATIVE NOTIFICATIONS ENGINE ====================
+// ==================== HOME ASSISTANT & NATIVE ANDROID APP NOTIFICATIONS ENGINE ====================
+
+// Mappa in memoria degli ultimi deep link recenti per fallback HA Ingress (se Ingress strippa i query params)
+const pendingDeepLinks = {}; // key: memberId o 'all' -> { deep_link, title, created_at, consumed }
+
+function buildDeepLinkQuery(deepLink) {
+  if (!deepLink || !deepLink.type) return "";
+  const params = new URLSearchParams();
+  params.set('cq_dl', deepLink.type);
+  if (deepLink.id) params.set('cq_id', String(deepLink.id));
+  if (deepLink.member_id) params.set('cq_member', String(deepLink.member_id));
+  return `?${params.toString()}`;
+}
+
+// Accoda notifica nel feed nativo per l'App Android indipendente da Home Assistant
+function enqueueAppNotification({ targetMemberId = 'all', title, message, channelType = 'general', deepLink = null }) {
+  if (!appData) return null;
+  if (!Array.isArray(appData.app_notifications_queue)) appData.app_notifications_queue = [];
+
+  const notifEntry = {
+    id: `appn_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+    created_at: new Date().toISOString(),
+    created_ts: Date.now(),
+    target_member_id: targetMemberId || 'all',
+    title: title || "ChoreQuest",
+    message: message || "",
+    channel: channelType || 'general',
+    deep_link: deepLink || { type: 'home' }
+  };
+
+  appData.app_notifications_queue.push(notifEntry);
+  if (appData.app_notifications_queue.length > 120) {
+    appData.app_notifications_queue = appData.app_notifications_queue.slice(-120);
+  }
+
+  // Salva anche il pending deep link per fallback HA Ingress (valido 3 minuti)
+  if (deepLink && deepLink.type && deepLink.type !== 'home') {
+    const key = targetMemberId || 'all';
+    pendingDeepLinks[key] = {
+      id: notifEntry.id,
+      deep_link: deepLink,
+      title: notifEntry.title,
+      created_ts: Date.now(),
+      consumed: false
+    };
+  }
+
+  try { saveData(appData); } catch (e) {}
+  return notifEntry;
+}
 
 // Invio a singolo servizio / entità Home Assistant
-async function sendSingleHomeAssistantNotification({ service, title, message, channelType = 'general', extraData = {} }) {
+async function sendSingleHomeAssistantNotification({ service, title, message, channelType = 'general', extraData = {}, deepLink = null }) {
   const supervisorToken = getSupervisorToken();
   const haBase = getHomeAssistantBaseUrl();
   const notifSettings = appData?.settings?.notifications || {};
@@ -1349,7 +1400,7 @@ async function sendSingleHomeAssistantNotification({ service, title, message, ch
     interruptionLevel = "active";
   }
 
-  // Risoluzione dinamica URL di destinazione al click della notifica (evita 404)
+  // Risoluzione dinamica URL di destinazione al click della notifica + Deep Link (evita 404)
   let clickTarget = (notifSettings.click_url && notifSettings.click_url.trim()) ? notifSettings.click_url.trim() : "auto";
   if (clickTarget === 'auto' || !clickTarget) {
     if (cachedAddonInfo && cachedAddonInfo.slug) {
@@ -1357,6 +1408,10 @@ async function sendSingleHomeAssistantNotification({ service, title, message, ch
     } else {
       clickTarget = "/lovelace";
     }
+  }
+  const dlQuery = buildDeepLinkQuery(deepLink);
+  if (dlQuery && !clickTarget.includes('cq_dl=')) {
+    clickTarget += (clickTarget.includes('?') ? '&' + dlQuery.slice(1) : dlQuery);
   }
 
   if (!supervisorToken) {
@@ -1485,11 +1540,23 @@ async function sendSingleHomeAssistantNotification({ service, title, message, ch
   }
 }
 
-// Invio a destinazioni multiple (array di servizi o singolo servizio)
-async function sendHomeAssistantNotification({ service, title, message, channelType = 'general', extraData = {} }) {
+// Invio a destinazioni multiple (array di servizi HA + coda nativa App Android)
+async function sendHomeAssistantNotification({ service, title, message, channelType = 'general', extraData = {}, deepLink = null, targetMemberId = 'all', enqueueNative = true }) {
   const notifSettings = appData?.settings?.notifications || {};
   if (notifSettings.enabled === false) {
     return { success: false, reason: "Notifiche disattivate nelle impostazioni" };
+  }
+
+  // Accoda sempre nel feed indipendente dell'App Android (funziona anche senza dispositivi HA!)
+  let nativeEntry = null;
+  if (enqueueNative) {
+    nativeEntry = enqueueAppNotification({
+      targetMemberId: targetMemberId || 'all',
+      title,
+      message,
+      channelType,
+      deepLink
+    });
   }
 
   let targets = [];
@@ -1497,29 +1564,38 @@ async function sendHomeAssistantNotification({ service, title, message, channelT
     targets = service.filter(s => s && s !== 'none' && s !== 'disabled');
   } else if (typeof service === 'string' && service.trim() && service !== 'none' && service !== 'disabled') {
     targets = [service.trim()];
-  } else {
+  } else if (service === undefined) {
     targets = getFamilyNotificationServices();
   }
 
   if (targets.length === 0) {
-    return { success: false, reason: "Nessun servizio di notifica valido selezionato" };
+    return {
+      success: !!nativeEntry,
+      native_enqueued: !!nativeEntry,
+      native_id: nativeEntry?.id || null,
+      targets: [],
+      reason: nativeEntry ? "Accodata per App Android (nessun servizio HA selezionato)" : "Nessun servizio di notifica valido selezionato"
+    };
   }
 
   targets = Array.from(new Set(targets));
 
   const results = await Promise.all(targets.map(srv =>
-    sendSingleHomeAssistantNotification({ service: srv, title, message, channelType, extraData })
+    sendSingleHomeAssistantNotification({ service: srv, title, message, channelType, extraData, deepLink })
   ));
 
   const anySuccess = results.some(r => r.success);
   return {
-    success: anySuccess,
+    success: anySuccess || !!nativeEntry,
+    ha_success: anySuccess,
+    native_enqueued: !!nativeEntry,
+    native_id: nativeEntry?.id || null,
     targets: targets,
     results: results
   };
 }
 
-// 🌅 Promemoria Mattutino Programmato (Faccende di oggi & in scadenza per singolo membro)
+// 🌅 Promemoria Mattutino Programmato (Faccende di oggi, in scadenza & persistenti per singolo membro)
 async function checkAndSendDailyReminders() {
   const notifSettings = appData?.settings?.notifications;
   if (!notifSettings || notifSettings.enabled === false) return;
@@ -1538,8 +1614,7 @@ async function checkAndSendDailyReminders() {
     if (mCfg.enabled === false) continue; // Notifiche disattivate per questo membro
     if (mCfg.morning_reminder === false) continue; // Promemoria mattutino disattivato per questo membro
 
-    const targetServices = getMemberNotificationServices(m.id);
-    if (!targetServices || targetServices.length === 0) continue; // Nessun dispositivo configurato
+    const targetServices = getMemberNotificationServices(m.id) || [];
 
     const memberTime = mCfg.morning_time || notifSettings.morning_reminder_time || "08:30";
     if (currentHHMM !== memberTime) continue;
@@ -1555,6 +1630,7 @@ async function checkAndSendDailyReminders() {
       if (!isAssigned) return false;
       const policy = r.notification_policy || 'scadenza';
       if (policy === 'nulla') return false;
+      if (policy === 'persistente') return true; // Ricordata ogni giorno finché non svolta / in scadenza
       if (policy === 'scaduta') return r.status === 'overdue';
       if (policy === 'scadenza') return r.status === 'overdue' || r.days_remaining === 0;
       if (policy === 'preavviso') return r.status === 'overdue' || r.status === 'warning' || r.days_remaining <= (r.warning_days || 1);
@@ -1564,6 +1640,7 @@ async function checkAndSendDailyReminders() {
     const overdueRoutines = memberRoutines.filter(r => r.status === 'overdue');
     const todayRoutines = memberRoutines.filter(r => r.days_remaining === 0);
     const warningRoutines = memberRoutines.filter(r => r.status === 'warning' && r.days_remaining > 0);
+    const persistentRoutines = memberRoutines.filter(r => r.notification_policy === 'persistente' && r.status !== 'overdue' && r.days_remaining > 0 && r.status !== 'warning');
 
     // 2. Task singoli in sospeso assegnati a questo membro o famiglia
     const memberSingleTasks = stats.pending_single_tasks.filter(st => {
@@ -1572,6 +1649,7 @@ async function checkAndSendDailyReminders() {
       if (!isAssigned) return false;
       const policy = st.notification_policy || 'scadenza';
       if (policy === 'nulla') return false;
+      if (policy === 'persistente') return true; // Ricordato ogni giorno finché in pending!
       if (policy === 'scaduta') return st.due_date && st.due_date < todayIso;
       if (policy === 'scadenza') return st.due_date && st.due_date <= todayIso;
       if (policy === 'preavviso') return !st.is_future || st.days_until <= 1;
@@ -1581,6 +1659,7 @@ async function checkAndSendDailyReminders() {
     const overdueTasks = memberSingleTasks.filter(st => st.due_date && st.due_date < todayIso);
     const todayTasks = memberSingleTasks.filter(st => st.due_date === todayIso);
     const warningTasks = memberSingleTasks.filter(st => st.due_date && st.due_date > todayIso && st.days_until <= 1);
+    const persistentTasks = memberSingleTasks.filter(st => st.notification_policy === 'persistente' && st.due_date && st.due_date > todayIso && st.days_until > 1);
 
     // Invia avviso urgente per compiti scaduti se abilitato
     const totalOverdue = overdueRoutines.length + overdueTasks.length;
@@ -1597,11 +1676,20 @@ async function checkAndSendDailyReminders() {
         urgentLines.push(`• ${t.title} (scaduta da ${daysStr}, +${t.points}pt)`);
       });
 
+      // Deep link mirato: se è 1 solo task/routine scaduto apre direttamente quello, altrimenti l'elenco scaduti
+      let urgentDeepLink = { type: 'overdue', label: 'Faccende Scadute' };
+      if (totalOverdue === 1) {
+        if (overdueTasks.length === 1) urgentDeepLink = { type: 'single_task', id: overdueTasks[0].id, label: overdueTasks[0].title };
+        else if (overdueRoutines.length === 1) urgentDeepLink = { type: 'routine', id: overdueRoutines[0].id, label: overdueRoutines[0].name };
+      }
+
       await sendHomeAssistantNotification({
         service: targetServices,
+        targetMemberId: m.id,
         title: `🚨 ChoreQuest: ${totalOverdue} Faccende Scadute!`,
         message: `Ciao ${m.name}, hai ${totalOverdue} attività scadute in attesa:\n${urgentLines.slice(0, 5).join('\n')}`,
         channelType: 'urgent',
+        deepLink: urgentDeepLink,
         extraData: { tag: `chorequest_urgent_${m.id}` }
       });
     }
@@ -1610,30 +1698,64 @@ async function checkAndSendDailyReminders() {
     let dailyFocusLine = "";
     if (stats.daily_focus && stats.daily_focus.today_item) {
       const dfItem = stats.daily_focus.today_item;
-      dailyFocusLine = `🌟 Oggi è la giornata del: ${dfItem.name} (+${dfItem.points}pt)!\n💡 ${dfItem.description || '5 minuti di ordine veloce'}\n\n`;
+      dailyFocusLine = `🌟 Oggi è la giornata del: ${dfItem.name} (+${dfItem.points}pt Focus)!\n💡 ${dfItem.description || '5 minuti di ordine veloce'}\n\n`;
     }
 
-    // Invia promemoria del giorno (oggi & preavviso o daily focus)
-    const totalReminders = todayRoutines.length + todayTasks.length + warningRoutines.length + warningTasks.length;
+    // Invia promemoria del giorno (oggi, preavviso, persistenti o daily focus)
+    const totalDueReminders = todayRoutines.length + todayTasks.length + warningRoutines.length + warningTasks.length;
+    const totalPersistent = persistentTasks.length + persistentRoutines.length;
+    const totalReminders = totalDueReminders + totalPersistent;
+
     if (totalReminders > 0 || dailyFocusLine) {
-      let reminderBody = "";
-      if (totalReminders > 0) {
+      const sections = [];
+      if (dailyFocusLine) sections.push(dailyFocusLine.trim());
+
+      if (totalDueReminders > 0) {
         const reminderLines = [
           ...todayRoutines.map(r => `• ${r.name} (Oggi, +${r.points}pt)`),
           ...todayTasks.map(t => `• ${t.title} (Oggi, +${t.points}pt)`),
           ...warningRoutines.map(r => `• ${r.name} (tra ${r.days_remaining}gg)`),
           ...warningTasks.map(t => `• ${t.title} (tra ${t.days_until}gg)`)
         ].slice(0, 5);
-        reminderBody = `${dailyFocusLine}Ecco le tue faccende in programma per oggi:\n${reminderLines.join('\n')}`;
-      } else {
-        reminderBody = `${dailyFocusLine}Nessuna scadenza arretrata per oggi! Completa l'attività del giorno per guadagnare punti e scalare la classifica Focus! ✨`;
+        sections.push(`📅 In programma oggi / in scadenza:\n${reminderLines.join('\n')}`);
+      }
+
+      if (totalPersistent > 0) {
+        const persistentLines = [
+          ...persistentTasks.map(t => `• ${t.title} (entro ${t.days_until}gg, +${t.points}pt)`),
+          ...persistentRoutines.map(r => `• ${r.name} (tra ${r.days_remaining}gg, +${r.points}pt)`)
+        ].slice(0, 5);
+        sections.push(`📌 Promemoria persistenti in sospeso (${totalPersistent}):\n${persistentLines.join('\n')}`);
+      }
+
+      if (totalReminders === 0) {
+        sections.push(`Nessuna scadenza arretrata per oggi! Completa l'attività del giorno dalla tua scheda profilo! ✨`);
+      }
+
+      // Deep link intelligente per la notifica mattutina
+      let morningDeepLink = { type: 'home' };
+      if (totalDueReminders === 1 && totalPersistent === 0) {
+        if (todayTasks.length === 1) morningDeepLink = { type: 'single_task', id: todayTasks[0].id, label: todayTasks[0].title };
+        else if (warningTasks.length === 1) morningDeepLink = { type: 'single_task', id: warningTasks[0].id, label: warningTasks[0].title };
+        else if (todayRoutines.length === 1) morningDeepLink = { type: 'routine', id: todayRoutines[0].id, label: todayRoutines[0].name };
+        else if (warningRoutines.length === 1) morningDeepLink = { type: 'routine', id: warningRoutines[0].id, label: warningRoutines[0].name };
+      } else if (totalDueReminders > 0) {
+        morningDeepLink = { type: 'due_today', label: 'Attività in Scadenza' };
+      } else if (totalPersistent === 1 && persistentTasks.length === 1) {
+        morningDeepLink = { type: 'single_task', id: persistentTasks[0].id, label: persistentTasks[0].title };
+      } else if (totalPersistent > 0) {
+        morningDeepLink = { type: 'pending_tasks', label: 'Task in Sospeso' };
+      } else if (dailyFocusLine) {
+        morningDeepLink = { type: 'daily_focus', member_id: m.id, label: 'Giornata del...' };
       }
 
       await sendHomeAssistantNotification({
         service: targetServices,
+        targetMemberId: m.id,
         title: `🌅 ChoreQuest: Buongiorno ${m.name}!${totalReminders > 0 ? ` (${totalReminders} attività)` : ''}`,
-        message: reminderBody,
+        message: sections.join('\n\n'),
         channelType: 'reminders',
+        deepLink: morningDeepLink,
         extraData: { tag: `chorequest_morning_${m.id}` }
       });
     }
@@ -1669,8 +1791,7 @@ async function checkAndSendEveningRecap() {
     if (mCfg.enabled === false) continue; // Notifiche disattivate per questo membro
     if (mCfg.evening_recap === false) continue; // Riepilogo serale disattivato per questo membro
 
-    const targetServices = getMemberNotificationServices(m.id);
-    if (!targetServices || targetServices.length === 0) continue; // Nessun dispositivo configurato
+    const targetServices = getMemberNotificationServices(m.id) || [];
 
     const memberTime = mCfg.evening_time || notifSettings.evening_recap_time || "20:30";
     if (currentHHMM !== memberTime) continue;
@@ -1716,6 +1837,11 @@ async function checkAndSendEveningRecap() {
     const tomorrowRoutines = stats.routine_tasks.filter(r => (r.assigned_member === 'all' || r.assigned_member === m.name) && r.days_remaining === 1);
     const tomorrowSingle = memberPendingTasks.filter(st => st.due_date === tomorrowIso);
     const totalTomorrow = tomorrowRoutines.length + tomorrowSingle.length;
+
+    // Task & Routine con notifica persistente ancora in sospeso (futuri, non già scaduti e non domani)
+    const persistentSingle = memberPendingTasks.filter(st => st.notification_policy === 'persistente' && st.due_date && st.due_date >= todayIso && st.due_date !== tomorrowIso);
+    const persistentRoutines = stats.routine_tasks.filter(r => (r.assigned_member === 'all' || r.assigned_member === m.name) && r.notification_policy === 'persistente' && r.status !== 'overdue' && r.days_remaining !== 1);
+    const totalPersistent = persistentSingle.length + persistentRoutines.length;
 
     // Costruzione messaggio serale arricchito
     const messageSections = [];
@@ -1771,6 +1897,15 @@ async function checkAndSendEveningRecap() {
       messageSections.push(`📅 Domani (${totalTomorrow} in programma):\n${tomorrowLines.join('\n')}`);
     }
 
+    // 4.5. Promemoria persistenti in sospeso
+    if (totalPersistent > 0) {
+      const persistentLines = [
+        ...persistentSingle.map(st => `  • ${st.title} (${st.days_until === 0 ? 'Oggi' : `entro ${st.days_until}gg`}, +${st.points}pt)`),
+        ...persistentRoutines.map(r => `  • ${r.name} (${r.days_remaining === 0 ? 'Oggi' : `tra ${r.days_remaining}gg`}, +${r.points}pt)`)
+      ].slice(0, 4);
+      messageSections.push(`📌 Promemoria persistenti in sospeso (${totalPersistent}):\n${persistentLines.join('\n')}`);
+    }
+
     if (totalOverdue === 0 && memberPendingTasks.length === 0) {
       messageSections.push(`🎉 Casa al top e tutto in ordine! Grande lavoro!`);
     } else if (totalOverdue === 0) {
@@ -1781,11 +1916,17 @@ async function checkAndSendEveningRecap() {
 
     const recapMessage = `Ciao ${m.name}!\n\n${messageSections.join('\n\n')}`;
 
+    const eveningDeepLink = totalOverdue > 0
+      ? { type: 'overdue', label: 'Faccende Scadute' }
+      : (totalPersistent > 0 ? { type: 'pending_tasks', label: 'Task in Sospeso' } : { type: 'leaderboard', label: 'Classifica' });
+
     await sendHomeAssistantNotification({
       service: targetServices,
+      targetMemberId: m.id,
       title: `🌙 ChoreQuest: Riepilogo Serale`,
       message: recapMessage,
       channelType: 'reminders',
+      deepLink: eveningDeepLink,
       extraData: { tag: `chorequest_evening_${m.id}` }
     });
   }
@@ -2147,74 +2288,93 @@ app.post('/api/notifications/test', async (req, res) => {
   let finalMessage = message;
   let finalChannel = channel_type || "urgent";
   const mName = member_name || Object.values(appData.members || {})[0]?.name || "Filippo";
+  const targetMemberId = (target_type === 'member' && member_id) ? member_id : 'all';
+  const firstPendingTask = (appData.single_tasks || []).find(t => t.status !== 'completed');
+  let deepLink = { type: 'home' };
 
   if (test_type === 'evening_recap') {
     finalTitle = finalTitle || `🌙 ChoreQuest: Riepilogo Serale (${mName})`;
-    finalMessage = finalMessage || `Ciao ${mName}!\n\n✨ Oggi: +45 pt (3 completate)\n  • Bucato & Stendipanni (+20pt)\n  • Svuotare Lavastoviglie (+15pt)\n  • Spazzatura (+10pt)\n\n🏆 Classifica: 120 pt (🥇 1° posto, +25 pt di vantaggio)\n\n⚠️ Faccende scadute (2):\n  • Pulizia filtro cappa (scaduta da 3 giorni, +20pt)\n  • Pulizia forno (scaduta da 1 giorno, +35pt)\n\n📅 Domani (1 in programma):\n  • Cambio lenzuola (+25pt)\n\n💪 Domani è un ottimo giorno per recuperare i punti!`;
+    finalMessage = finalMessage || `Ciao ${mName}!\n\n✨ Oggi: +45 pt (3 completate)\n  • Bucato & Stendipanni (+20pt)\n  • Svuotare Lavastoviglie (+15pt)\n  • Spazzatura (+10pt)\n\n🏆 Classifica: 120 pt (🥇 1° posto, +25 pt di vantaggio)\n\n⚠️ Faccende scadute (2):\n  • Pulizia filtro cappa (scaduta da 3 giorni, +20pt)\n  • Pulizia forno (scaduta da 1 giorno, +35pt)\n\n📌 Promemoria persistenti in sospeso (1):\n  • Prenotare visita medica (entro 8gg, +15pt)\n\n📅 Domani (1 in programma):\n  • Cambio lenzuola (+25pt)\n\n💪 Domani è un ottimo giorno per recuperare i punti!`;
     finalChannel = "reminders";
+    deepLink = { type: 'overdue', label: 'Faccende Scadute' };
   } else if (test_type === 'morning_reminder') {
     finalTitle = finalTitle || `🌅 ChoreQuest: Buongiorno ${mName}!`;
-    finalMessage = finalMessage || `Ciao ${mName}, ecco le tue attività in programma per oggi:\n• Lavatrice (Oggi, +5pt)\n• Cambio lenzuola (Oggi, +25pt)\n• Pulizia filtro cappa (scaduta da 3 giorni, +20pt)`;
+    finalMessage = finalMessage || `Ciao ${mName}, ecco le tue attività in programma per oggi:\n• Lavatrice (Oggi, +5pt)\n• Cambio lenzuola (Oggi, +25pt)\n\n📌 Promemoria persistenti in sospeso:\n• Prenotare visita medica (entro 8gg, +15pt)`;
     finalChannel = "reminders";
+    deepLink = { type: 'due_today', label: 'Attività di Oggi' };
   } else if (test_type === 'daily_focus') {
     const focusItem = getOrSelectDailyFocus();
     finalTitle = finalTitle || `🌟 ChoreQuest: Oggi è la Giornata del ${focusItem?.name || 'Salotto'}!`;
-    finalMessage = finalMessage || `Stimolo del giorno per tutta la famiglia:\n🧹 ${focusItem?.name || 'Salotto'} (+${focusItem?.points || 10} pt)\n💡 ${focusItem?.description || 'Dedica 5 minuti a questo spazio'}\nChi la completa guadagna punti e scala la classifica Focus! 🏆`;
+    finalMessage = finalMessage || `Stimolo del giorno per tutta la famiglia:\n🧹 ${focusItem?.name || 'Salotto'} (+${focusItem?.points || 10} pt Focus)\n💡 ${focusItem?.description || 'Dedica 5 minuti a questo spazio'}\nApri la tua scheda per registrarla e scalare la classifica Focus! 🏆`;
     finalChannel = "reminders";
+    deepLink = { type: 'daily_focus', member_id: member_id || Object.keys(appData.members || {})[0] || '', label: 'Giornata del...' };
   } else if (test_type === 'urgent_alerts' || test_type === 'urgent') {
     finalTitle = finalTitle || `🚨 ChoreQuest: 2 Faccende Scadute!`;
     finalMessage = finalMessage || `Attenzione ${mName}: ci sono 2 attività scadute in attesa:\n• Pulizia profonda bagno (scaduta da 1gg, +35pt)\n• Aspirapolvere (scaduta da 2gg, +30pt)`;
     finalChannel = "urgent";
+    deepLink = { type: 'overdue', label: 'Faccende Scadute' };
   } else if (test_type === 'task_due_soon') {
     finalTitle = finalTitle || `⏰ ChoreQuest: Scadenza Imminente!`;
     finalMessage = finalMessage || `Promemoria per ${mName}: "Aspirapolvere salotto" scade tra 2 ore (+15 pt)! Completala per mantenere il bonus puntualità. ⏳`;
     finalChannel = "reminders";
+    deepLink = { type: 'due_today', label: 'In Scadenza' };
   } else if (test_type === 'task_assigned') {
     finalTitle = finalTitle || `📋 ChoreQuest: Nuovo Compito Assegnato`;
     finalMessage = finalMessage || `Ciao ${mName}! Ti è stato assegnato un nuovo compito:\n🧹 "Riordinare scrivania e libri"\nValore: +20 pt • Scadenza: Domani sera`;
     finalChannel = "general";
+    deepLink = firstPendingTask ? { type: 'single_task', id: firstPendingTask.id, label: firstPendingTask.title } : { type: 'pending_tasks', label: 'Task in Sospeso' };
   } else if (test_type === 'family_task_created') {
     finalTitle = finalTitle || `👥 ChoreQuest: Nuova Attività Famiglia!`;
     finalMessage = finalMessage || `Nuova attività disponibile per tutti:\n🛒 "Spesa settimanale al supermercato" (+50 pt)!\nChi la completa per primo conquista i punti!`;
     finalChannel = "general";
+    deepLink = firstPendingTask ? { type: 'single_task', id: firstPendingTask.id, label: firstPendingTask.title } : { type: 'pending_tasks', label: 'Task Famiglia' };
   } else if (test_type === 'task_approved') {
     finalTitle = finalTitle || `🌟 ChoreQuest: Task Approvato (+25 pt)!`;
     finalMessage = finalMessage || `Bravissimo ${mName}! 🎉 Il compito "Svuotare lavastoviglie" è stato approvato da Filippo. Punti accreditati sul tuo profilo!`;
     finalChannel = "general";
+    deepLink = { type: 'leaderboard', label: 'Classifica' };
   } else if (test_type === 'task_rejected') {
     finalTitle = finalTitle || `❌ ChoreQuest: Task da Revisionare`;
     finalMessage = finalMessage || `Attenzione ${mName}: il compito "Spolverare mensole" richiede un'ulteriore passata prima della convalida. 🧽`;
     finalChannel = "urgent";
+    deepLink = { type: 'pending_tasks', label: 'Task in Sospeso' };
   } else if (test_type === 'reward_claimed') {
     finalTitle = finalTitle || `🎁 ChoreQuest: Premio Riscattato!`;
     finalMessage = finalMessage || `Fantastico ${mName}! 🍿 Hai riscattato il premio "Serata Cinema & Popcorn" scalando 150 pt!`;
     finalChannel = "general";
+    deepLink = { type: 'leaderboard', label: 'Classifica' };
   } else if (test_type === 'weekly_winner') {
     finalTitle = finalTitle || `🏆 ChoreQuest: Campione della Settimana!`;
     finalMessage = finalMessage || `Squillino le trombe! 🎺 La settimana si è conclusa e ${mName} vince la coppa d'oro con ben 245 pt! Congratulazioni a tutta la famiglia!`;
     finalChannel = "general";
+    deepLink = { type: 'leaderboard', label: 'Classifica' };
   } else if (test_type === 'leaderboard_overtake') {
     finalTitle = finalTitle || `🥇 ChoreQuest: Cambio in Classifica!`;
     finalMessage = finalMessage || `Attenzione ${mName}! ⚡ Giulia ti ha appena superato al 1° posto per soli 5 punti! Completa un compito per riprendere la testa! 🚀`;
     finalChannel = "general";
+    deepLink = { type: 'leaderboard', label: 'Classifica' };
   } else if (test_type === 'level_up') {
     finalTitle = finalTitle || `🎖️ ChoreQuest: Level Up Sbloccato!`;
     finalMessage = finalMessage || `Livello 5 Raggiunto! 🚀 ${mName} ha sbloccato il nuovo titolo "Maestro della Casa" e il badge d'oro!`;
     finalChannel = "general";
+    deepLink = { type: 'leaderboard', label: 'Classifica' };
   } else {
     finalTitle = finalTitle || "ChoreQuest: Test Notifiche";
     finalMessage = finalMessage || "Questo è un messaggio di test da ChoreQuest! Canale configurato correttamente con priorità alta. 🏆";
     finalChannel = channel_type || "urgent";
+    deepLink = { type: 'home' };
   }
 
   const result = await sendHomeAssistantNotification({
     service: targetServices,
+    targetMemberId,
     title: finalTitle,
     message: finalMessage,
     channelType: finalChannel,
+    deepLink,
     extraData: { tag: `chorequest_test_${Date.now()}` }
   });
-  res.json({ ...result, tested_services: targetServices, test_type, channel: finalChannel });
+  res.json({ ...result, tested_services: targetServices, test_type, channel: finalChannel, deep_link: deepLink });
 });
 
 // API: Stats & Data
@@ -2680,13 +2840,14 @@ app.post('/api/daily_focus/reset_defaults', (req, res) => {
   res.json({ status: "reset", current, items: appData.daily_focus_items });
 });
 
-// API: Single Task Create (with priority, category & notification policy)
+// API: Single Task Create (with priority, category, due_mode & notification policy)
 app.post('/api/single_tasks', (req, res) => {
   const { 
     title, 
     assigned_to = ["all"], 
     points = 0, 
     due_date, 
+    due_mode,
     category = "Varie", 
     priority = "medium", 
     created_by = "Famiglia", 
@@ -2697,16 +2858,20 @@ app.post('/api/single_tasks', (req, res) => {
 
   const assignedList = Array.isArray(assigned_to) ? assigned_to : [assigned_to];
   const nowIso = new Date().toISOString();
+  const effectivePolicy = notification_policy || "scadenza";
+  const effectiveDueMode = due_mode || (effectivePolicy === 'persistente' ? 'by_date' : 'on_date');
+
   const newTask = {
     id: `st_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
     title: title.trim(),
     assigned_to: assignedList.length > 0 ? assignedList : ["all"],
     points: parseInt(points) || 0,
     due_date: due_date || nowIso.split('T')[0],
+    due_mode: effectiveDueMode,
     category: category || "Varie",
     priority: priority || "medium",
     created_by: created_by || "Famiglia",
-    notification_policy: notification_policy || "scadenza",
+    notification_policy: effectivePolicy,
     status: 'pending',
     notes: [],
     created_at: nowIso
@@ -2718,17 +2883,22 @@ app.post('/api/single_tasks', (req, res) => {
   saveData(appData);
   syncToHomeAssistant();
 
-  // Instant notification on new task assignment
+  // Instant notification on new task assignment (con Deep Link diretto al task!)
   const notifCfg = appData.settings?.notifications;
-  if (notifCfg && notifCfg.enabled && notifCfg.notify_on_task_assigned && notification_policy !== 'nulla') {
+  const dueLabel = effectiveDueMode === 'by_date' ? `Entro il ${newTask.due_date}` : `Il ${newTask.due_date}`;
+  const taskDeepLink = { type: 'single_task', id: newTask.id, label: newTask.title };
+
+  if (notifCfg && notifCfg.enabled && notifCfg.notify_on_task_assigned && effectivePolicy !== 'nulla') {
     const isSharedAll = assignedList.includes('all') || assignedList.includes('Tutti') || assignedList.includes('Tutta la Famiglia');
     if (isSharedAll) {
       const familyServices = getFamilyNotificationServices();
       sendHomeAssistantNotification({
         service: familyServices,
+        targetMemberId: 'all',
         title: `📋 Nuovo Task Famiglia: ${newTask.title}`,
-        message: `Assegnato a tutta la famiglia da ${newTask.created_by}. Scadenza: ${newTask.due_date}. Punti in palio: +${newTask.points}pt!`,
-        channelType: 'general'
+        message: `Assegnato a tutta la famiglia da ${newTask.created_by}. Scadenza: ${dueLabel}. Punti in palio: +${newTask.points}pt!`,
+        channelType: 'general',
+        deepLink: taskDeepLink
       }).catch(e => console.error("Error sending task notification:", e));
     } else {
       assignedList.forEach(mName => {
@@ -2736,14 +2906,14 @@ app.post('/api/single_tasks', (req, res) => {
         const mCfg = (mObj && notifCfg.members_config?.[mObj.id]) ? notifCfg.members_config[mObj.id] : null;
         if (mCfg && (mCfg.enabled === false || mCfg.task_assigned === false)) return;
         const targetServices = mObj ? getMemberNotificationServices(mObj.id) : getFamilyNotificationServices();
-        if (targetServices && targetServices.length > 0) {
-          sendHomeAssistantNotification({
-            service: targetServices,
-            title: `📋 Nuovo Task Assegnato: ${newTask.title}`,
-            message: `Ciao ${mName}, ti è stato assegnato un nuovo task da ${newTask.created_by}. Scadenza: ${newTask.due_date}. Punti: +${newTask.points}pt!`,
-            channelType: 'general'
-          }).catch(e => console.error("Error sending task notification:", e));
-        }
+        sendHomeAssistantNotification({
+          service: targetServices || [],
+          targetMemberId: mObj ? mObj.id : 'all',
+          title: `📋 Nuovo Task Assegnato: ${newTask.title}`,
+          message: `Ciao ${mName}, ti è stato assegnato un nuovo task da ${newTask.created_by}. Scadenza: ${dueLabel}. Punti: +${newTask.points}pt!`,
+          channelType: 'general',
+          deepLink: taskDeepLink
+        }).catch(e => console.error("Error sending task notification:", e));
       });
     }
   }
@@ -2751,9 +2921,9 @@ app.post('/api/single_tasks', (req, res) => {
   res.status(201).json(newTask);
 });
 
-// API: Add Note & Update Date on Single Task
+// API: Add Note & Update Date / Notification Policy on Single Task
 app.post('/api/single_tasks/note', (req, res) => {
-  const { id, note_text, new_due_date, author = "Famiglia" } = req.body;
+  const { id, note_text, new_due_date, notification_policy, due_mode, author = "Famiglia" } = req.body;
   const task = (appData.single_tasks || []).find(t => t.id === id);
 
   if (!task) return res.status(404).json({ error: "Task not found" });
@@ -2778,6 +2948,15 @@ app.post('/api/single_tasks/note', (req, res) => {
     const oldDate = task.due_date;
     task.due_date = new_due_date;
     historyNoteDetails.push(`Spostata data da ${oldDate} a ${new_due_date}`);
+  }
+
+  if (notification_policy && notification_policy !== task.notification_policy) {
+    task.notification_policy = notification_policy;
+    historyNoteDetails.push(`Notifiche: ${notification_policy}`);
+  }
+
+  if (due_mode && due_mode !== task.due_mode) {
+    task.due_mode = due_mode;
   }
 
   if (historyNoteDetails.length > 0) {
@@ -3323,6 +3502,179 @@ app.get('/api/current_user', async (req, res) => {
     ha_username: haUsername,
     detected_persons: detectedPersons,
     members: Object.values(appData.members || {})
+  });
+});
+
+// ==================== NATIVE ANDROID APP & DEEP LINK API ====================
+
+const APK_FILE_PATH = path.join(__dirname, 'public', 'downloads', 'ChoreQuest.apk');
+
+// API: Ping per verifica connessione e lista membri dall'App Android
+app.get('/api/app/ping', (req, res) => {
+  let pkgVersion = "2.10.0";
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+    pkgVersion = pkg.version || pkgVersion;
+  } catch (e) {}
+
+  res.json({
+    status: "ok",
+    app: "ChoreQuest",
+    version: pkgVersion,
+    server_time: Date.now(),
+    members: Object.values(appData.members || {}).map(m => ({
+      id: m.id,
+      name: m.name,
+      icon: m.icon || "👤",
+      color: m.color || "#6366f1"
+    }))
+  });
+});
+
+// API: Info su APK scaricabile dalle Impostazioni di ChoreQuest
+app.get('/api/app/info', (req, res) => {
+  let pkgVersion = "2.10.0";
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+    pkgVersion = pkg.version || pkgVersion;
+  } catch (e) {}
+
+  let apkAvailable = false;
+  let apkSizeBytes = 0;
+  let apkUpdatedAt = null;
+  try {
+    if (fs.existsSync(APK_FILE_PATH)) {
+      const st = fs.statSync(APK_FILE_PATH);
+      apkAvailable = st.size > 0;
+      apkSizeBytes = st.size;
+      apkUpdatedAt = st.mtime.toISOString();
+    }
+  } catch (e) {}
+
+  res.json({
+    version: pkgVersion,
+    apk_available: apkAvailable,
+    apk_size_bytes: apkSizeBytes,
+    apk_size_kb: Math.round(apkSizeBytes / 1024),
+    apk_updated_at: apkUpdatedAt,
+    queue_count: (appData.app_notifications_queue || []).length,
+    direct_port: PORT
+  });
+});
+
+// API: Download diretto APK Android da Impostazioni ChoreQuest (funziona anche via HA Ingress!)
+app.get('/api/app/download/apk', (req, res) => {
+  if (!fs.existsSync(APK_FILE_PATH)) {
+    return res.status(404).json({ error: "APK non trovato sul server" });
+  }
+  let pkgVersion = "2.10.0";
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+    pkgVersion = pkg.version || pkgVersion;
+  } catch (e) {}
+
+  res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+  res.setHeader('Content-Disposition', `attachment; filename="ChoreQuest-v${pkgVersion}.apk"`);
+  res.sendFile(APK_FILE_PATH);
+});
+
+// API: Polling Notifiche Indipendenti per App Android
+app.get('/api/app/notifications/poll', (req, res) => {
+  const memberId = (req.query.member_id || 'all').trim();
+  const sinceTs = parseInt(req.query.since_ts || '0', 10) || 0;
+  const sinceId = (req.query.since_id || '').trim();
+
+  const queue = appData.app_notifications_queue || [];
+  let filtered = queue.filter(n => {
+    const targetMatch = (n.target_member_id === 'all' || memberId === 'all' || n.target_member_id === memberId);
+    if (!targetMatch) return false;
+    if (sinceTs > 0) return (n.created_ts || 0) > sinceTs;
+    return true;
+  });
+
+  if (sinceId) {
+    const idx = filtered.findIndex(n => n.id === sinceId);
+    if (idx >= 0) filtered = filtered.slice(idx + 1);
+  }
+
+  // Se è il primissimo poll (sinceTs === 0 e nessun sinceId), non inondiamo il telefono con vecchie notifiche:
+  // restituiamo solo il server_ts attuale così riceverà tutte le nuove da questo momento in poi.
+  if (sinceTs === 0 && !sinceId) {
+    return res.json({
+      status: "ok",
+      server_ts: Date.now(),
+      notifications: []
+    });
+  }
+
+  res.json({
+    status: "ok",
+    server_ts: Date.now(),
+    notifications: filtered.slice(-20)
+  });
+});
+
+// API: Invia Notifica di Test Diretta all'App Android (indipendente da Home Assistant)
+app.post('/api/app/notifications/test', (req, res) => {
+  const { member_id = 'all', test_type = 'task_assigned' } = req.body || {};
+  const firstPendingTask = (appData.single_tasks || []).find(t => t.status !== 'completed');
+  let title = "📱 ChoreQuest App: Test Notifica!";
+  let message = "Notifica Android indipendente da Home Assistant ricevuta correttamente! Tocca per aprire direttamente il task.";
+  let channel = "reminders";
+  let deepLink = { type: 'pending_tasks', label: 'Task in Sospeso' };
+
+  if (test_type === 'overdue') {
+    title = "🚨 ChoreQuest App: Faccende Scadute!";
+    message = "Hai attività scadute in attesa. Tocca questa notifica per aprire direttamente l'elenco scaduti!";
+    channel = "urgent";
+    deepLink = { type: 'overdue', label: 'Faccende Scadute' };
+  } else if (test_type === 'daily_focus') {
+    const df = getOrSelectDailyFocus();
+    title = `🌟 Giornata del ${df?.name || 'Salotto'} (+${df?.points || 10}pt Focus)`;
+    message = `Tocca per aprire subito la tua scheda e registrare il mini-task di oggi!`;
+    channel = "reminders";
+    deepLink = { type: 'daily_focus', member_id: member_id !== 'all' ? member_id : (Object.keys(appData.members || {})[0] || ''), label: 'Giornata del...' };
+  } else if (firstPendingTask) {
+    title = `📋 Task: ${firstPendingTask.title}`;
+    message = `Notifica di test con Deep Link! Tocca per aprire direttamente il dettaglio di "${firstPendingTask.title}".`;
+    channel = "general";
+    deepLink = { type: 'single_task', id: firstPendingTask.id, label: firstPendingTask.title };
+  }
+
+  const entry = enqueueAppNotification({
+    targetMemberId: member_id || 'all',
+    title,
+    message,
+    channelType: channel,
+    deepLink
+  });
+
+  res.json({ status: "queued", notification: entry });
+});
+
+// API: Fallback Deep Link per Home Assistant Ingress (se HA strippa i query params dell'URL)
+app.get('/api/deep_link/pending', (req, res) => {
+  const memberId = (req.query.member_id || '').trim();
+  const now = Date.now();
+  const maxAgeMs = 120000; // 2 minuti di finestra per apertura da click notifica HA
+
+  let matchKey = null;
+  if (memberId && pendingDeepLinks[memberId] && !pendingDeepLinks[memberId].consumed && (now - pendingDeepLinks[memberId].created_ts) <= maxAgeMs) {
+    matchKey = memberId;
+  } else if (pendingDeepLinks['all'] && !pendingDeepLinks['all'].consumed && (now - pendingDeepLinks['all'].created_ts) <= maxAgeMs) {
+    matchKey = 'all';
+  }
+
+  if (!matchKey) {
+    return res.json({ has_pending: false });
+  }
+
+  const entry = pendingDeepLinks[matchKey];
+  entry.consumed = true;
+  res.json({
+    has_pending: true,
+    deep_link: entry.deep_link,
+    title: entry.title
   });
 });
 

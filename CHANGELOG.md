@@ -4,6 +4,35 @@ Tutte le novità, miglioramenti e correzioni introdotte nelle versioni di ChoreQ
 
 ---
 
+## [2.10.0] - 2026-12-07
+
+### ✨ Novità
+- **Notifiche Persistenti ("Da fare il..." vs "Da fare entro il...")**:
+  - Aggiunta la nuova policy notifiche **`📌 Persistente (promemoria ogni giorno finché in sospeso / entro il...)`** sia nei **Task Singoli** che nelle **Routine**.
+  - Nei Task Singoli è stato introdotto il selettore chiaro **Tipo Scadenza**: *"📅 Da fare IL (giorno esatto)"* oppure *"⏳ Da fare ENTRO IL (promemoria continuo)"* (che imposta automaticamente la policy persistente).
+  - I task e le routine persistenti vengono ricordati ogni giorno nei riepiloghi mattutini e serali in una sezione dedicata (`📌 Promemoria persistenti in sospeso`) finché non vengono completati o non passano nello stato in scadenza/scaduto.
+  - Possibilità di modificare a posteriori la modalità di scadenza e la policy notifiche aprendo il dettaglio di qualsiasi Task Singolo già creato.
+- **App Android Nativa ChoreQuest (`ChoreQuest.apk`) con Notifiche Indipendenti da Home Assistant**:
+  - Creata e compilata l'App Android dedicata (`com.chorequest.app`, Android 8.0–16, ~25 KB, firmata v2/v3) scaricabile **direttamente dalle Impostazioni di ChoreQuest in Home Assistant** (`Admin ➔ Regole ➔ Scarica App Android`).
+  - Include WebView full-screen, configurazione guidata con rilevamento automatico dei membri famiglia (`/api/app/ping`) e servizio nativo in background (`NotificationService`) con 3 canali Android dedicati (`ChoreQuest_Urgent`, `ChoreQuest_Reminders`, `ChoreQuest_General`) e avvio automatico al riavvio del telefono (`BootReceiver`).
+  - Funziona in totale indipendenza da Home Assistant: le notifiche vengono recapitate anche se il membro non ha dispositivi HA configurati.
+  - Aggiunto pulsante di test dedicato *"Invia ad App"* nelle Impostazioni per testare subito notifiche e deep-link sui telefoni Android.
+- **Deep Linking Diretto dalle Notifiche (App Android & Home Assistant)**:
+  - Cliccando su una notifica (sia dell'App Android che della Companion App di Home Assistant), ChoreQuest apre direttamente il contesto specifico della notifica:
+    - Nuovo task / singolo task scaduto ➔ apre il dettaglio esatto di quel task;
+    - Faccende scadute ➔ attiva il filtro *Scadute* e scorre all'elenco;
+    - Promemoria mattutino / persistenti ➔ evidenzia l'elenco *Oggi / In Sospeso*;
+    - Giornata del... ➔ apre la scheda del membro pronta per la spunta `Fatta ✓`;
+    - Classifica / Riepilogo ➔ apre *Classifica & Statistiche*.
+  - Incluso fallback server-side (`/api/deep_link/pending`) per gestire i casi in cui Home Assistant Ingress rimuove i parametri query dall'URL.
+- **Supporto WebApp PWA**: Aggiunti `manifest.json` e `icon.svg` per installazione opzionale anche come WebApp da browser.
+
+### ⚡ Miglioramenti
+- Badge visivo `📌 Persistente` e dicitura `Entro tra Xgg` sulle card dei Task Singoli in Home.
+- Scheduler mattutino e serale aggiornati per accodare sempre le notifiche anche nel feed indipendente dell'App Android.
+
+---
+
 ## [2.9.1] - 2026-11-11
 
 ### ✨ Novità & Affinamenti "Giornata del..."

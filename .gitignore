@@ -1,0 +1,6 @@
+node_modules/
+data/
+package-lock.json
+android-app/build/
+android-app/chorequest.keystore
+*.idsig

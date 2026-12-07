@@ -1,14 +1,27 @@
-# 🏆 ChoreQuest (v2.9.1)
+# 🏆 ChoreQuest (v2.10.0)
 
 > **Add-on Ufficiale Home Assistant per la Gamification e Gestione delle Faccende di Casa e Famiglia**
 
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Add--on-blue.svg)
-![Version](https://img.shields.io/badge/Version-2.9.1-emerald.svg)
+![Version](https://img.shields.io/badge/Version-2.10.0-emerald.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 
 ---
 
-## ✨ Novità & Affinamenti v2.9.1
+## ✨ Novità & Funzionalità Chiave v2.10.0
+
+- 📌 **Notifiche Persistenti ("Da fare il..." vs "Da fare entro il..."):**
+  - Nuova policy **`📌 Persistente`** per Task Singoli e Routine: ricorda ogni giorno nei riepiloghi mattutini e serali i compiti ancora in sospeso finché non vengono completati o non scadono.
+  - Selettore intuitivo *"📅 Da fare IL"* vs *"⏳ Da fare ENTRO IL"* (modificabile anche a posteriori dal dettaglio del task).
+- 📱 **App Android Nativa (`ChoreQuest.apk`) con Notifiche Indipendenti da HA:**
+  - Scaricabile direttamente dalle **Impostazioni di ChoreQuest** in Home Assistant (`Admin ➔ Regole`).
+  - Riceve notifiche Android autonome in background con canali dedicati senza dipendere da Home Assistant, e si configura in 2 tocchi rilevando automaticamente i membri famiglia.
+- 🎯 **Deep Linking Diretto dalle Notifiche (App Android & Home Assistant):**
+  - Cliccando una notifica si apre direttamente il task specifico, l'elenco delle scadute/in sospeso, la scheda membro per la *Giornata del...* o la classifica, con fallback intelligente anche via HA Ingress.
+
+---
+
+## 🚀 Novità Versione Precedente v2.9.1
 
 - 🔒 **Isolamento Punti Focus a Sé Stanti**: I punti della *"Giornata del..."* non alterano più il punteggio totale, settimanale o il podio della classifica generale, concorrendo unicamente alla classifica speciale Focus e agli streak 🔥.
 - 💬 **Testo Pulito in Home Senza Riquadro Separato**: Rimosso il box/card pesante e il dado; la stanza del giorno è indicata con eleganza tramite un semplice testo informativo ed un link alla classifica Focus.
