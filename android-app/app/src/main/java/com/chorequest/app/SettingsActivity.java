@@ -129,6 +129,14 @@ public class SettingsActivity extends Activity {
         saveBtn.setOnClickListener(v -> saveAndContinue());
         root.addView(saveBtn);
 
+        Button updateBtn = makeButton("🔄 Controlla Aggiornamenti App (v" + AppUpdater.getInstalledVersion(this) + ")", "#334155");
+        LinearLayout.LayoutParams updLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        updLp.topMargin = dp(12);
+        updateBtn.setLayoutParams(updLp);
+        updateBtn.setOnClickListener(v -> AppUpdater.checkForUpdate(this, false));
+        root.addView(updateBtn);
+
         setContentView(scroll);
     }
 

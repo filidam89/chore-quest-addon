@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         loadFromIntent(getIntent());
+        AppUpdater.checkForUpdate(this, true);
     }
 
     @Override

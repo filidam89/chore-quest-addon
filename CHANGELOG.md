@@ -4,6 +4,16 @@ Tutte le novità, miglioramenti e correzioni introdotte nelle versioni di ChoreQ
 
 ---
 
+## [2.14.0] - 2026-12-12
+
+### ✨ Novità
+- **Aggiornamento Automatico In-App (OTA) su Android (`ChoreQuest.apk` v2.14.0)**:
+  - All'avvio, l'app Android confronta automaticamente la versione installata con quella del server ChoreQuest (`/api/app/ping`).
+  - Quando è disponibile una nuova versione, appare una **notifica/dialogo in-app** con pulsante **`⬇️ Aggiorna Ora`**: scarica l'APK con barra di avanzamento percentuale (dal server ChoreQuest o con fallback automatico da GitHub HTTPS) e avvia direttamente l'installer di sistema Android tramite `FileProvider` — senza dover aprire il browser né scaricare file manualmente!
+  - Aggiunto pulsante **`🔄 Controlla Aggiornamenti App`** anche nelle impostazioni dell'app (`⚙️`).
+
+---
+
 ## [2.13.0] - 2026-12-12
 
 ### ✨ Novità
