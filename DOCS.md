@@ -5,7 +5,7 @@
 Scarica e installa l'app Android nativa direttamente sul tuo smartphone:
 
 - **Download diretto HTTPS (consigliato):**  
-  [⬇️ Scarica ChoreQuest.apk (v2.12.1)](https://raw.githubusercontent.com/filidam89/chore-quest-addon/main/public/downloads/ChoreQuest.apk)
+  [⬇️ Scarica ChoreQuest.apk (v2.13.0)](https://raw.githubusercontent.com/filidam89/chore-quest-addon/main/public/downloads/ChoreQuest.apk)
 - **Download da rete locale LAN:**  
   `http://<IP-HOME-ASSISTANT>:9006/api/app/download/apk`
 

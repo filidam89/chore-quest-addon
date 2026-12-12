@@ -41,6 +41,29 @@
             android:label="Impostazioni ChoreQuest"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="true"
+            android:label="Personalizza Widget ChoreQuest"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".ChoreQuestWidgetProvider"
+            android:exported="true"
+            android:label="ChoreQuest Widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.chorequest.app.WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/chorequest_widget_info" />
+        </receiver>
+
         <service
             android:name=".ChoreQuestFirebaseService"
             android:exported="false">

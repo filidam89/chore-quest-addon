@@ -3819,6 +3819,81 @@ app.get('/api/app/ping', (req, res) => {
   });
 });
 
+// API: Dati compatti per il Widget Android Home Screen (filtrabili per membro)
+app.get('/api/app/widget', (req, res) => {
+  const memberId = (req.query.member_id || 'all').trim();
+  const stats = calculateStats();
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const hhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+  const targetMemberObj = (memberId && memberId !== 'all') ? appData.members?.[memberId] : null;
+  const targetMemberName = targetMemberObj ? targetMemberObj.name.toLowerCase() : null;
+
+  // 1. Stanza del Giorno ("Oggi è la giornata del...")
+  const df = stats.daily_focus || {};
+  const dfItem = df.today_item || null;
+  const dfCompletedBy = (df.today_completions || []).map(c => c.member_name);
+  const memberDfDone = targetMemberObj ? !!(df.members_status?.[targetMemberObj.id]?.completed) : (dfCompletedBy.length > 0);
+
+  // 2. Routine scadute & oggi
+  const allRoutines = (stats.routine_tasks || []).filter(r => {
+    if (!targetMemberName) return true;
+    const assigned = (r.assigned_member || 'all').toLowerCase();
+    return assigned === 'all' || assigned === targetMemberName;
+  });
+  const overdueRoutines = allRoutines
+    .filter(r => r.status === 'overdue')
+    .map(r => ({ id: r.id, name: r.name, overdue_days: r.overdue_days || 1, points: r.points || 0 }));
+  const todayRoutines = allRoutines
+    .filter(r => r.status !== 'overdue' && r.days_remaining === 0)
+    .map(r => ({ id: r.id, name: r.name, due_time: r.due_time || '', points: r.points || 0 }));
+
+  // 3. Task Singoli in Sospeso
+  const pendingTasks = (stats.pending_single_tasks || []).filter(t => {
+    if (!targetMemberName) return true;
+    const assignedList = Array.isArray(t.assigned_to) ? t.assigned_to : [t.assigned_to];
+    return assignedList.some(a => {
+      const s = String(a || '').toLowerCase();
+      return s === 'all' || s === 'tutti' || s === 'tutta la famiglia' || s === targetMemberName;
+    });
+  }).map(t => ({
+    id: t.id,
+    title: t.title,
+    due_date: t.due_date || '',
+    days_until: t.days_until,
+    is_future: !!t.is_future,
+    is_persistent: t.notification_policy === 'persistente',
+    points: t.points || 0
+  }));
+
+  // 4. Classifica Settimanale
+  const leaderboard = (stats.leaderboard || []).slice(0, 4).map((m, i) => ({
+    id: m.id,
+    name: m.name,
+    icon: m.icon || '👤',
+    weekly_points: m.weekly_points || 0,
+    rank: i + 1
+  }));
+
+  res.json({
+    status: "ok",
+    updated_at: hhmm,
+    member_filter: targetMemberObj ? targetMemberObj.name : "Famiglia",
+    daily_focus: dfItem ? {
+      name: dfItem.name,
+      description: dfItem.description || '',
+      points: dfItem.points || 10,
+      completed_by: dfCompletedBy,
+      member_completed: memberDfDone
+    } : null,
+    overdue_routines: overdueRoutines,
+    today_routines: todayRoutines,
+    pending_tasks: pendingTasks,
+    leaderboard
+  });
+});
+
 // API: Info su APK scaricabile dalle Impostazioni di ChoreQuest
 app.get('/api/app/info', (req, res) => {
   let pkgVersion = "2.10.0";

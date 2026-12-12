@@ -62,5 +62,6 @@ public class ChoreQuestFirebaseService extends FirebaseMessagingService {
 
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.notify(notifId, b.build());
+        ChoreQuestWidgetProvider.refreshAllWidgets(getApplicationContext());
     }
 }

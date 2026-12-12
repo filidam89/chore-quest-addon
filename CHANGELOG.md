@@ -4,6 +4,28 @@ Tutte le novità, miglioramenti e correzioni introdotte nelle versioni di ChoreQ
 
 ---
 
+## [2.13.0] - 2026-12-12
+
+### ✨ Novità
+- **Widget Home Screen Android Personalizzabile (`ChoreQuest.apk` v2.13.0)**:
+  - Aggiunto un vero **Widget nativo ridimensionabile** per la schermata Home di Android (`ChoreQuestWidgetProvider` + `WidgetConfigActivity`).
+  - **Multi-istanza**: puoi posizionare anche più widget diversi sulla Home, ognuno con la propria configurazione indipendente (modificabile in qualsiasi momento toccando `⚙️` sul widget):
+    - **Titolo personalizzato** (es. *"Casa Oggi"*, *"Task Filippo"*, *"Focus Stanza"*).
+    - **Filtro per Membro** (*Tutta la Famiglia* oppure singolo componente).
+    - **Sezioni attivabili/disattivabili singolarmente**:
+      - `🌟 Stanza del Giorno` ("Oggi è la giornata del..." con stato completamento ✅/🌟);
+      - `🚨 Routine Scadute & Oggi` (con conteggio e giorni di ritardo);
+      - `📋 Task Singoli in Sospeso` (con badge `📌` se persistente e giorni mancanti);
+      - `🏆 Classifica Settimanale` (podio compatto con medaglie).
+    - **Numero massimo righe per elenco** (da 2 a 6 righe).
+    - **4 Temi Visivi** (`🌙 Scuro Slate`, `☀️ Chiaro`, `💜 Indigo`, `🖤 AMOLED Nero`) + opzione **✨ Sfondo Semi-Trasparente**.
+  - **Deep Linking dal Widget**: ogni sezione toccata apre direttamente la vista corrispondente nell'app (scheda membro per la Stanza del Giorno, filtro Scadute, elenco Task in Sospeso, Classifica).
+  - **Aggiornamento Automatico & Manuale**: pulsante `🔄` sul widget, refresh automatico ogni 30 minuti, all'uscita dall'app e all'arrivo di ogni notifica push Firebase.
+- **Nuovo Endpoint Backend `GET /api/app/widget`**:
+  - Restituisce in formato compatto e filtrabile per membro tutti i dati del widget (protetto da `X-ChoreQuest-Token` per gli accessi esterni).
+
+---
+
 ## [2.12.1] - 2026-12-12
 
 ### ⚡ Miglioramenti
