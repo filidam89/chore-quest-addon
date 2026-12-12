@@ -8,8 +8,8 @@ android {
         applicationId "com.chorequest.app"
         minSdk 26
         targetSdk 34
-        versionCode 21400
-        versionName "2.14.0"
+        versionCode 21500
+        versionName "2.15.0"
     }
 
     signingConfigs {

@@ -1,178 +1,251 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_container"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="12dp"
-    android:background="@drawable/widget_bg_dark">
+    android:layout_height="match_parent">
 
-    <!-- HEADER -->
+    <!-- Sfondo vetroso / solido disegnato dinamicamente con raggio angoli, opacità e bordo esatti -->
+    <ImageView
+        android:id="@+id/widget_bg_img"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:contentDescription="" />
+
     <LinearLayout
+        android:id="@+id/widget_content"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingBottom="6dp">
-
-        <TextView
-            android:id="@+id/widget_title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="🏆 ChoreQuest"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:singleLine="true"
-            android:ellipsize="end" />
-
-        <TextView
-            android:id="@+id/widget_updated"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="--:--"
-            android:textColor="#94A3B8"
-            android:textSize="10sp"
-            android:paddingEnd="8dp" />
-
-        <TextView
-            android:id="@+id/widget_btn_refresh"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:gravity="center"
-            android:text="🔄"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/widget_btn_config"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:gravity="center"
-            android:text="⚙️"
-            android:textSize="13sp" />
-    </LinearLayout>
-
-    <!-- STATO / ERRORE -->
-    <TextView
-        android:id="@+id/widget_status_msg"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Caricamento dati..."
-        android:textColor="#CBD5E1"
-        android:textSize="11sp"
-        android:padding="6dp"
-        android:visibility="gone" />
-
-    <!-- SEZIONE 1: STANZA DEL GIORNO -->
-    <LinearLayout
-        android:id="@+id/widget_sec_focus"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:orientation="vertical"
-        android:background="@drawable/widget_card_dark"
-        android:padding="8dp"
-        android:layout_marginBottom="6dp">
+        android:padding="14dp">
 
-        <TextView
-            android:id="@+id/widget_focus_title"
+        <!-- HEADER MINIMAL (opzionale, zero emoji artigianali, zero tasti refresh/settings) -->
+        <LinearLayout
+            android:id="@+id/widget_header_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="🌟 Giornata del..."
-            android:textColor="#FBBF24"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:singleLine="true"
-            android:ellipsize="end" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingBottom="8dp">
 
+            <TextView
+                android:id="@+id/widget_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="CHOREQUEST"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.06"
+                android:singleLine="true"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/widget_updated"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="#94A3B8"
+                android:textSize="10sp"
+                android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+
+        <!-- STATO INIZIALE (solo se non configurato) -->
         <TextView
-            android:id="@+id/widget_focus_desc"
+            android:id="@+id/widget_status_msg"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text=""
             android:textColor="#CBD5E1"
-            android:textSize="10sp"
-            android:maxLines="2"
-            android:ellipsize="end" />
+            android:textSize="11sp"
+            android:padding="4dp"
+            android:visibility="gone" />
+
+        <!-- SEZIONE 1: STANZA DEL GIORNO -->
+        <LinearLayout
+            android:id="@+id/widget_sec_focus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="10dp"
+            android:layout_marginBottom="7dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/widget_focus_kicker"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="OGGI È LA GIORNATA DEL"
+                    android:textColor="#FBBF24"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.08" />
+
+                <TextView
+                    android:id="@+id/widget_focus_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textColor="#34D399"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_focus_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="—"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:paddingTop="2dp"
+                android:singleLine="true"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/widget_focus_desc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="#94A3B8"
+                android:textSize="11sp"
+                android:paddingTop="1dp"
+                android:maxLines="2"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <!-- SEZIONE 2: ROUTINE -->
+        <LinearLayout
+            android:id="@+id/widget_sec_routines"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="10dp"
+            android:layout_marginBottom="7dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/widget_routines_header"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="ROUTINE"
+                    android:textColor="#FB7185"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.08" />
+
+                <TextView
+                    android:id="@+id/widget_routines_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textColor="#FB7185"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_routines_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="#E2E8F0"
+                android:textSize="12sp"
+                android:lineSpacingMultiplier="1.2"
+                android:paddingTop="3dp" />
+        </LinearLayout>
+
+        <!-- SEZIONE 3: TASK SINGOLI -->
+        <LinearLayout
+            android:id="@+id/widget_sec_tasks"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="10dp"
+            android:layout_marginBottom="7dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/widget_tasks_header"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="TASK IN SOSPESO"
+                    android:textColor="#38BDF8"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.08" />
+
+                <TextView
+                    android:id="@+id/widget_tasks_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textColor="#38BDF8"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_tasks_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="#E2E8F0"
+                android:textSize="12sp"
+                android:lineSpacingMultiplier="1.2"
+                android:paddingTop="3dp" />
+        </LinearLayout>
+
+        <!-- SEZIONE 4: CLASSIFICA -->
+        <LinearLayout
+            android:id="@+id/widget_sec_leaderboard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="10dp">
+
+            <TextView
+                android:id="@+id/widget_leaderboard_header"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="CLASSIFICA SETTIMANALE"
+                android:textColor="#A5B4FC"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.08" />
+
+            <TextView
+                android:id="@+id/widget_leaderboard_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:paddingTop="2dp"
+                android:singleLine="true"
+                android:ellipsize="end" />
+        </LinearLayout>
+
     </LinearLayout>
-
-    <!-- SEZIONE 2: ROUTINE SCADUTE & OGGI -->
-    <LinearLayout
-        android:id="@+id/widget_sec_routines"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:background="@drawable/widget_card_dark"
-        android:padding="8dp"
-        android:layout_marginBottom="6dp">
-
-        <TextView
-            android:id="@+id/widget_routines_header"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="🚨 Routine Scadute &amp; Oggi"
-            android:textColor="#FB7185"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_routines_body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="✅ Tutto in ordine!"
-            android:textColor="#E2E8F0"
-            android:textSize="11sp"
-            android:paddingTop="2dp" />
-    </LinearLayout>
-
-    <!-- SEZIONE 3: TASK SINGOLI IN SOSPESO -->
-    <LinearLayout
-        android:id="@+id/widget_sec_tasks"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:background="@drawable/widget_card_dark"
-        android:padding="8dp"
-        android:layout_marginBottom="6dp">
-
-        <TextView
-            android:id="@+id/widget_tasks_header"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="📋 Task in Sospeso"
-            android:textColor="#38BDF8"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_tasks_body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="✨ Nessun task in sospeso"
-            android:textColor="#E2E8F0"
-            android:textSize="11sp"
-            android:paddingTop="2dp" />
-    </LinearLayout>
-
-    <!-- SEZIONE 4: CLASSIFICA -->
-    <LinearLayout
-        android:id="@+id/widget_sec_leaderboard"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:background="@drawable/widget_card_dark"
-        android:padding="8dp">
-
-        <TextView
-            android:id="@+id/widget_leaderboard_body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="🏆 Classifica..."
-            android:textColor="#FDE68A"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:singleLine="true"
-            android:ellipsize="end" />
-    </LinearLayout>
-
-</LinearLayout>
+</FrameLayout>

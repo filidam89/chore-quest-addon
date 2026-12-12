@@ -4,6 +4,25 @@ Tutte le novità, miglioramenti e correzioni introdotte nelle versioni di ChoreQ
 
 ---
 
+## [2.15.0] - 2026-12-12
+
+### ✨ Novità — Riprogettazione Completa Widget Android (Design Pro & Personalizzazione Geek)
+- **Design Pulito & Zero Tasti Artigianali**:
+  - Rimossi completamente i pulsanti `🔄` e `⚙️` dal widget: l'interfaccia è ora pulita, minimalista e tipograficamente curata (riconfigurabile tramite gesto nativo Android *tieni premuto sul widget ➔ matita*).
+  - Sfondo disegnato dinamicamente in alta risoluzione con **glassmorphism**, bordo sottile opzionale, opacità e raggio angoli continui.
+- **Configuratore Geek con Anteprima Live in Tempo Reale**:
+  - **Anteprima Live** fissa in cima allo schermo che aggiorna il widget istantaneamente ad ogni modifica.
+  - **5 Preset Rapidi 1-Tap**: *Dashboard Pro*, *Glass Minimal*, *Solo Stanza*, *AMOLED Geek*, *Nordic Light*.
+  - **6 Palette Tema** (*Obsidian Dark*, *Pure AMOLED*, *Nordic Light*, *Deep Indigo*, *Midnight Forest*, *Warm Charcoal*) + **7 Colori Accento** (*Indigo*, *Smeraldo*, *Ambra*, *Corallo*, *Ciano*, *Viola*, *Monocromatico*).
+  - **Slider continui**: Opacità Sfondo (`0%`–`100%`), Raggio Angoli (`0dp`–`32dp`), Dimensione Testo (`10sp`–`15sp`).
+  - **Layout & Filtri Avanzati**: Bordo vetro on/off, Riquadri interni vs Minimal, Mostra/nascondi header e orario sync, Nascondi Stanza del Giorno se completata, Filtro Routine (*Solo Scadute* / *Scadute + Oggi* / *+ Preavviso*), Filtro Task (*Tutti* / *Solo Persistenti* / *Scaduti-Oggi-Domani*), Mostra/nascondi punti (`+pt`), righe massime `1`–`8`.
+
+### 🐛 Correzioni Bug
+- **Risolto Widget "Offline" su Android (Doze / Cambio Rete)**:
+  - Introdotto `goAsync()` in `ChoreQuestWidgetProvider` (impedisce al sistema Android di terminare il BroadcastReceiver prima della risposta HTTP), **retry automatico** e **cache JSON persistente** per singolo widget: in caso di momentanea assenza di rete il widget mantiene sempre i dati reali invece di sovrascriverli con "Offline".
+
+---
+
 ## [2.14.0] - 2026-12-12
 
 ### ✨ Novità

@@ -1,14 +1,22 @@
-# 🏆 ChoreQuest (v2.14.0)
+# 🏆 ChoreQuest (v2.15.0)
 
 > **Add-on Ufficiale Home Assistant per la Gamification e Gestione delle Faccende di Casa e Famiglia**
 
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Add--on-blue.svg)
-![Version](https://img.shields.io/badge/Version-2.14.0-emerald.svg)
+![Version](https://img.shields.io/badge/Version-2.15.0-emerald.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 
 ---
 
-## ✨ Novità & Funzionalità Chiave v2.14.0
+## ✨ Novità & Funzionalità Chiave v2.15.0
+
+- 🎨 **Widget Android Riprogettato (Design Pro + Personalizzazione Geek + Anteprima Live):**
+  - Zero pulsanti `🔄`/`⚙️` sul widget, sfondo dinamico glassmorphism con slider continui (`opacità 0–100%`, `raggio 0–32dp`, `testo 10–15sp`), 6 palette, 7 accenti, 5 preset 1-tap e filtri avanzati per routine/task/stanza.
+  - Affidabilità totale con `goAsync()`, retry automatico e cache JSON persistente (mai più schermate "Offline").
+
+---
+
+## 🚀 Novità Versione Precedente v2.14.0
 
 - 🚀 **Aggiornamento Diretto In-App (OTA) su Android:**
   - L'app rileva automaticamente le nuove versioni sul server, mostra un popup in-app **`⬇️ Aggiorna Ora`**, scarica l'APK con progresso % e avvia direttamente l'installazione senza browser esterno.

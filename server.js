@@ -3848,6 +3848,9 @@ app.get('/api/app/widget', (req, res) => {
   const todayRoutines = allRoutines
     .filter(r => r.status !== 'overdue' && r.days_remaining === 0)
     .map(r => ({ id: r.id, name: r.name, due_time: r.due_time || '', points: r.points || 0 }));
+  const warningRoutines = allRoutines
+    .filter(r => r.status === 'warning' && r.days_remaining > 0)
+    .map(r => ({ id: r.id, name: r.name, days_remaining: r.days_remaining, points: r.points || 0 }));
 
   // 3. Task Singoli in Sospeso
   const pendingTasks = (stats.pending_single_tasks || []).filter(t => {
@@ -3889,6 +3892,7 @@ app.get('/api/app/widget', (req, res) => {
     } : null,
     overdue_routines: overdueRoutines,
     today_routines: todayRoutines,
+    warning_routines: warningRoutines,
     pending_tasks: pendingTasks,
     leaderboard
   });
