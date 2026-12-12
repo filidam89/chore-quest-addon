@@ -4,6 +4,15 @@ Tutte le novità, miglioramenti e correzioni introdotte nelle versioni di ChoreQ
 
 ---
 
+## [2.12.1] - 2026-12-12
+
+### ⚡ Miglioramenti
+- **Collegamento Diretto App Android (`ChoreQuest.apk`) Ovunque nelle Impostazioni del Plugin**:
+  - Aggiunto pulsante diretto **`📱 Scarica App Android (.apk)`** in cima alla pagina **Admin** (subito visibile), nella scheda **Admin ➔ 🔔 Notifiche** (insieme al tasto rapido *🔥 Firebase Push*) e nella scheda **Admin ➔ ⚙️ Regole**.
+  - Aggiunto il file **`DOCS.md`** nella root dell'add-on così Home Assistant mostra il link diretto all'APK e la guida rapida anche nella scheda **Documentazione** delle impostazioni dell'add-on nello Store/Supervisor.
+
+---
+
 ## [2.12.0] - 2026-12-12
 
 ### ✨ Novità

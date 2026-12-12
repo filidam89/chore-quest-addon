@@ -1,9 +1,9 @@
-# 🏆 ChoreQuest (v2.12.0)
+# 🏆 ChoreQuest (v2.12.1)
 
 > **Add-on Ufficiale Home Assistant per la Gamification e Gestione delle Faccende di Casa e Famiglia**
 
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Add--on-blue.svg)
-![Version](https://img.shields.io/badge/Version-2.12.0-emerald.svg)
+![Version](https://img.shields.io/badge/Version-2.12.1-emerald.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 
 ---

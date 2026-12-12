@@ -112,7 +112,7 @@
         <div>
           <h1 class="font-extrabold text-lg sm:text-xl text-slate-900 dark:text-white leading-tight flex items-center gap-1.5">
             <span>ChoreQuest</span>
-            <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/80 px-1.5 py-0.5 rounded-md border border-indigo-200/50 dark:border-indigo-800/50">v2.12.0</span>
+            <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/80 px-1.5 py-0.5 rounded-md border border-indigo-200/50 dark:border-indigo-800/50">v2.12.1</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400 font-semibold flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -248,6 +248,10 @@
           </h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">Gestisci categorie, faccende, routine con frequenza in giorni o mesi, membri, e impostazioni</p>
         </div>
+        <a href="https://raw.githubusercontent.com/filidam89/chore-quest-addon/main/public/downloads/ChoreQuest.apk" target="_blank" rel="noopener" download="ChoreQuest.apk" onclick="showToast('Download App Android ChoreQuest.apk avviato!', '📱')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-2xl shadow-sm transition flex items-center gap-1.5 no-underline shrink-0">
+          <i class="mdi mdi-android text-base"></i>
+          <span>Scarica App Android (.apk)</span>
+        </a>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
         <button onclick="setAdminTab('categories')" id="adm-tab-categories" class="px-3 py-2.5 rounded-2xl font-extrabold text-xs transition bg-indigo-600 text-white shadow flex items-center justify-center gap-1.5 text-center"><i class="mdi mdi-folder-outline text-sm"></i> <span>📁 Categorie</span></button>
@@ -490,7 +494,13 @@
             <span class="inline-block w-2 h-2 rounded-full bg-slate-400"></span> <span>Caricamento stato connessione HA...</span>
           </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <a href="https://raw.githubusercontent.com/filidam89/chore-quest-addon/main/public/downloads/ChoreQuest.apk" target="_blank" rel="noopener" download="ChoreQuest.apk" onclick="showToast('Download ChoreQuest.apk avviato!', '📱')" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-extrabold transition flex items-center gap-1.5 shadow-2xs no-underline">
+            <i class="mdi mdi-android"></i> <span>Scarica App Android (.apk)</span>
+          </a>
+          <button type="button" onclick="setAdminTab('settings')" class="px-3.5 py-1.5 bg-orange-50 dark:bg-orange-950 border border-orange-200 dark:border-orange-800 rounded-2xl text-xs font-extrabold text-orange-700 dark:text-orange-300 hover:bg-orange-100 transition flex items-center gap-1.5 shadow-2xs">
+            <i class="mdi mdi-firebase text-orange-500"></i> <span>Firebase Push</span>
+          </button>
           <button type="button" onclick="openHaDiagnosticModal()" class="px-3.5 py-1.5 bg-indigo-50 dark:bg-indigo-950 border border-indigo-200 dark:border-indigo-800 rounded-2xl text-xs font-extrabold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900 transition flex items-center gap-1.5 shadow-2xs">
             <i class="mdi mdi-stethoscope text-indigo-600"></i> <span>Diagnostica HA</span>
           </button>
