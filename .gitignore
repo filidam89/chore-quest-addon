@@ -2,5 +2,9 @@ node_modules/
 data/
 package-lock.json
 android-app/build/
+android-app/app/build/
+android-app/.gradle/
+android-app/local.properties
 android-app/chorequest.keystore
+android-app/app/google-services.json
 *.idsig

@@ -112,7 +112,7 @@
         <div>
           <h1 class="font-extrabold text-lg sm:text-xl text-slate-900 dark:text-white leading-tight flex items-center gap-1.5">
             <span>ChoreQuest</span>
-            <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/80 px-1.5 py-0.5 rounded-md border border-indigo-200/50 dark:border-indigo-800/50">v2.11.0</span>
+            <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/80 px-1.5 py-0.5 rounded-md border border-indigo-200/50 dark:border-indigo-800/50">v2.12.0</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400 font-semibold flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -429,6 +429,50 @@
           </div>
           <div class="text-[10px] text-slate-500 dark:text-slate-400">
             Incolla questa chiave nel campo <b>Chiave / Token</b> dell'App Android quando imposti l'URL esterno (es. <code>https://home.filippodambrosio.it/chorequest</code>). Nel browser esterno puoi invece accedere anche direttamente con <b>username e password di Home Assistant</b>.
+          </div>
+        </div>
+      </div>
+
+      <!-- SEZIONE FIREBASE CLOUD MESSAGING (PUSH ANDROID GOOGLE FCM HTTP v1) -->
+      <div class="mt-4 p-5 bg-gradient-to-br from-orange-50 via-amber-50/50 to-slate-50 dark:from-orange-950/30 dark:via-slate-800/80 dark:to-slate-900 rounded-3xl border border-orange-200 dark:border-orange-800/60 space-y-4">
+        <div class="flex items-start justify-between flex-wrap gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-orange-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+              <i class="mdi mdi-firebase"></i>
+            </div>
+            <div>
+              <h4 class="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                <span>🔥 Firebase Push (FCM HTTP v1 — Come App RFI)</span>
+                <span id="fcm-status-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300">Verifica...</span>
+              </h4>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Notifiche push native Google istantanee su Android (zero polling, zero consumo batteria, funzionano anche in 4G/5G senza esporre ChoreQuest).</p>
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-extrabold text-slate-700 dark:text-slate-200 cursor-pointer bg-white dark:bg-slate-900 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
+            <input id="fcm-enabled-chk" type="checkbox" checked onchange="saveFcmToggle()" class="w-4 h-4 text-orange-600 rounded">
+            <span>Abilita Push Firebase</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div class="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400">🔑 Service Account JSON Firebase:</span>
+              <button type="button" id="btn-clear-fcm-sa" onclick="clearFcmServiceAccount()" class="hidden text-[10px] font-bold text-rose-600 hover:underline cursor-pointer">Rimuovi JSON</button>
+            </div>
+            <div id="fcm-project-info" class="hidden text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 p-2 rounded-xl border border-emerald-200 dark:border-emerald-800"></div>
+            <textarea id="fcm-sa-textarea" rows="3" placeholder='Incolla qui il contenuto del file firebase-adminsdk-....json scaricato da Firebase Console -> Impostazioni Progetto -> Account di servizio' class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-[11px] font-mono text-slate-800 dark:text-slate-200"></textarea>
+            <button type="button" onclick="saveFcmServiceAccount()" class="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs rounded-xl shadow transition cursor-pointer">💾 Salva Service Account Firebase</button>
+          </div>
+
+          <div class="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400">📱 Telefoni Android Registrati (FCM):</span>
+              <button type="button" onclick="sendFcmTestPush()" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[11px] rounded-xl shadow transition cursor-pointer">🧪 Test Push FCM</button>
+            </div>
+            <div id="fcm-tokens-list" class="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar">
+              <div class="text-[11px] text-slate-400">Nessun telefono registrato.</div>
+            </div>
           </div>
         </div>
       </div>
@@ -1897,7 +1941,7 @@
         if (sec) sec.classList.toggle('hidden', t !== tabName);
       });
       if (tabName === 'daily_focus') renderAdminDailyFocus();
-      if (tabName === 'settings') { loadAndroidAppInfo(); loadSecuritySettings(); }
+      if (tabName === 'settings') { loadAndroidAppInfo(); loadSecuritySettings(); loadFcmSettings(); }
       if (tabName === 'notifications') loadNotificationSettings();
       if (tabName === 'updates') checkForUpdatesLive();
     }
@@ -5113,6 +5157,132 @@
         document.execCommand('copy');
       }
       showToast('Chiave Famiglia copiata!', '🔑');
+    }
+
+    // ==================== FIREBASE FCM SETTINGS & TEST ====================
+
+    async function loadFcmSettings() {
+      const badge = document.getElementById('fcm-status-badge');
+      const chk = document.getElementById('fcm-enabled-chk');
+      const infoEl = document.getElementById('fcm-project-info');
+      const clearBtn = document.getElementById('btn-clear-fcm-sa');
+      const listEl = document.getElementById('fcm-tokens-list');
+      try {
+        const res = await fetch(`${apiBase}/fcm/settings`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (chk) chk.checked = data.enabled !== false;
+        if (badge) {
+          if (data.configured) {
+            badge.textContent = `✅ Connesso (${data.project_id})`;
+            badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300';
+          } else {
+            badge.textContent = '⚠️ Service Account mancante';
+            badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300';
+          }
+        }
+        if (infoEl) {
+          if (data.configured) {
+            infoEl.textContent = `🔥 Progetto: ${data.project_id} (${data.client_email})`;
+            infoEl.classList.remove('hidden');
+            if (clearBtn) clearBtn.classList.remove('hidden');
+          } else {
+            infoEl.classList.add('hidden');
+            if (clearBtn) clearBtn.classList.add('hidden');
+          }
+        }
+        if (listEl) {
+          const tokens = data.tokens || [];
+          if (tokens.length === 0) {
+            listEl.innerHTML = '<div class="text-[11px] text-slate-400">Nessun telefono Android registrato con FCM. Apri l\'app ChoreQuest sul telefono e salva le impostazioni.</div>';
+          } else {
+            listEl.innerHTML = tokens.map(t => `
+              <div class="flex items-center justify-between gap-2 p-2 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px]">
+                <div class="truncate">
+                  <div class="font-extrabold text-slate-900 dark:text-white truncate">📱 ${t.device_name} • <span class="text-indigo-600 dark:text-indigo-400">${t.member_name}</span></div>
+                  <div class="text-[10px] text-slate-400 font-mono truncate">${t.token_preview}</div>
+                </div>
+                <button type="button" onclick="deleteFcmToken('${t.token_id}')" class="px-2 py-1 bg-rose-50 dark:bg-rose-950 text-rose-600 rounded-lg font-bold text-[10px] shrink-0 cursor-pointer">Elimina</button>
+              </div>
+            `).join('');
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function saveFcmToggle() {
+      const enabled = document.getElementById('fcm-enabled-chk')?.checked !== false;
+      try {
+        await fetch(`${apiBase}/fcm/settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled })
+        });
+        showToast(enabled ? 'Firebase Push abilitato!' : 'Firebase Push disattivato', '🔥');
+      } catch (e) {}
+    }
+
+    async function saveFcmServiceAccount() {
+      const ta = document.getElementById('fcm-sa-textarea');
+      const raw = ta?.value?.trim();
+      if (!raw) { showToast('Incolla prima il JSON del Service Account Firebase!', '⚠️'); return; }
+      try {
+        const res = await fetch(`${apiBase}/fcm/settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ service_account_json: raw, enabled: true })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          if (ta) ta.value = '';
+          showToast(`Firebase collegato al progetto ${data.project_id}!`, '🔥');
+          loadFcmSettings();
+        } else {
+          showToast(data.error || 'JSON non valido', '❌');
+        }
+      } catch (e) {
+        showToast('Errore di salvataggio', '❌');
+      }
+    }
+
+    async function clearFcmServiceAccount() {
+      if (!confirm('Rimuovere il Service Account Firebase salvato?')) return;
+      await fetch(`${apiBase}/fcm/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clear_service_account: true })
+      });
+      showToast('Service Account rimosso', '🗑️');
+      loadFcmSettings();
+    }
+
+    async function deleteFcmToken(tokenId) {
+      await fetch(`${apiBase}/fcm/tokens/delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token_id: tokenId })
+      });
+      showToast('Dispositivo rimosso', '🗑️');
+      loadFcmSettings();
+    }
+
+    async function sendFcmTestPush() {
+      const testType = document.getElementById('android-test-type')?.value || 'task_assigned';
+      try {
+        const res = await fetch(`${apiBase}/fcm/test`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ member_id: 'all', test_type: testType })
+        });
+        const data = await res.json();
+        if (data.sent > 0) {
+          showToast(`🔥 Push Firebase inviata a ${data.sent} telefoni!`, '✅');
+        } else {
+          showToast(data.error || data.reason || 'Nessun telefono raggiunto', '⚠️');
+        }
+      } catch (e) {
+        showToast('Errore invio push Firebase', '❌');
+      }
     }
 
     function render() {

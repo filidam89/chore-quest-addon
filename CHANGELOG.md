@@ -4,6 +4,21 @@ Tutte le novità, miglioramenti e correzioni introdotte nelle versioni di ChoreQ
 
 ---
 
+## [2.12.0] - 2026-12-12
+
+### ✨ Novità
+- **Notifiche Push Native Google Firebase (FCM HTTP v1) — Identiche ad App RFI**:
+  - Implementato in `server.js` il motore nativo **Firebase Cloud Messaging HTTP v1** con firma JWT RS256 e cache Bearer token (zero librerie esterne), completamente indipendente da Home Assistant.
+  - Le notifiche push arrivano istantaneamente su Android anche in 4G/5G, ad app chiusa e schermo spento, **senza polling e senza consumo batteria**, e funzionano in uscita anche se ChoreQuest non è esposto su Internet.
+  - Rimozione automatica dei token FCM obsoleti (`UNREGISTERED` / `404`).
+  - Nuova scheda **🔥 Firebase Push (FCM HTTP v1)** in `Admin ➔ ⚙️ Regole` per configurare il Service Account JSON di Firebase, monitorare/rimuovere i telefoni registrati per membro e inviare un **Test Push FCM** immediato.
+- **App Android v2.12.0 (`ChoreQuest.apk`) con Firebase Messaging SDK**:
+  - Ricompilata con Gradle + `com.google.firebase:firebase-messaging:24.1.0` e `ChoreQuestFirebaseService` (rimosso il vecchio Foreground Service di polling).
+  - Registra automaticamente il token FCM del dispositivo sul server ChoreQuest per il profilo membro selezionato.
+  - Deep linking nativo diretto al click della notifica Firebase (`CHOREQUEST_DEEP_LINK`) verso il task singolo, l'elenco scadute, la scheda membro Focus o la classifica.
+
+---
+
 ## [2.11.0] - 2026-12-07
 
 ### ✨ Novità

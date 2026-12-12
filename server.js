@@ -314,6 +314,14 @@ function loadData() {
         if (!Array.isArray(data.settings.external_auth.sessions)) data.settings.external_auth.sessions = [];
       }
 
+      // Firebase Cloud Messaging (FCM HTTP v1) migration
+      if (!data.settings.fcm) {
+        data.settings.fcm = { enabled: true, service_account: null, tokens: [] };
+      } else {
+        if (data.settings.fcm.enabled === undefined) data.settings.fcm.enabled = true;
+        if (!Array.isArray(data.settings.fcm.tokens)) data.settings.fcm.tokens = [];
+      }
+
       // Notifications settings migration
       if (!data.settings.notifications) {
         data.settings.notifications = { ...defaultNotificationsSettings };
@@ -393,6 +401,11 @@ function loadData() {
         require_in_lan: false,
         access_key: `cq_${crypto.randomBytes(18).toString('hex')}`,
         sessions: []
+      },
+      fcm: {
+        enabled: true,
+        service_account: null,
+        tokens: []
       },
       notifications: defaultNotificationsSettings
     },
@@ -1462,6 +1475,161 @@ function enqueueAppNotification({ targetMemberId = 'all', title, message, channe
   return notifEntry;
 }
 
+// ==================== FIREBASE CLOUD MESSAGING (FCM HTTP v1 - ZERO LIBRERIE ESTERNE) ====================
+
+let fcmTokenCache = { accessToken: null, expiresAt: 0, projectId: null };
+
+function fcmBase64Url(input) {
+  const buf = Buffer.isBuffer(input) ? input : Buffer.from(String(input), 'utf8');
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function getFcmAccessToken(sa) {
+  if (!sa || !sa.private_key || !sa.client_email || !sa.project_id) {
+    throw new Error("Service Account Firebase non configurato o incompleto");
+  }
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (fcmTokenCache.accessToken && fcmTokenCache.projectId === sa.project_id && fcmTokenCache.expiresAt > (nowSec + 120)) {
+    return fcmTokenCache.accessToken;
+  }
+
+  const header = fcmBase64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = fcmBase64Url(JSON.stringify({
+    iss: sa.client_email,
+    scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: nowSec,
+    exp: nowSec + 3300
+  }));
+
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(`${header}.${claim}`);
+  signer.end();
+  const signature = fcmBase64Url(signer.sign(sa.private_key));
+  const assertion = `${header}.${claim}.${signature}`;
+
+  const body = new URLSearchParams({
+    grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    assertion
+  }).toString();
+
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+    signal: AbortSignal.timeout(10000)
+  });
+  const data = await res.json();
+  if (!res.ok || !data.access_token) {
+    throw new Error(`Autenticazione Firebase fallita: ${data.error_description || data.error || res.status}`);
+  }
+
+  fcmTokenCache = {
+    accessToken: data.access_token,
+    expiresAt: nowSec + (parseInt(data.expires_in, 10) || 3300),
+    projectId: sa.project_id
+  };
+  return data.access_token;
+}
+
+async function sendFcmNotification({ targetMemberId = 'all', title, message, channelType = 'general', deepLink = null }) {
+  const fcmCfg = appData?.settings?.fcm;
+  if (!fcmCfg || fcmCfg.enabled === false || !fcmCfg.service_account) {
+    return { sent: 0, skipped: true, reason: "FCM non configurato o disattivato" };
+  }
+
+  const allTokens = Array.isArray(fcmCfg.tokens) ? fcmCfg.tokens : [];
+  const matching = allTokens.filter(t => {
+    if (!t || !t.token) return false;
+    if (targetMemberId === 'all' || !targetMemberId) return true;
+    return t.member_id === 'all' || t.member_id === targetMemberId;
+  });
+
+  if (matching.length === 0) {
+    return { sent: 0, skipped: true, reason: "Nessun telefono Android registrato per questo destinatario" };
+  }
+
+  const sa = fcmCfg.service_account;
+  let accessToken;
+  try {
+    accessToken = await getFcmAccessToken(sa);
+  } catch (err) {
+    console.error("[FCM Auth Error]", err.message);
+    return { sent: 0, error: err.message };
+  }
+
+  let channelId = "ChoreQuest_General";
+  if (channelType === 'urgent') channelId = "ChoreQuest_Urgent";
+  else if (channelType === 'reminders') channelId = "ChoreQuest_Reminders";
+
+  const dl = deepLink || { type: 'home' };
+  let sent = 0;
+  const deadTokens = [];
+  const errors = [];
+
+  for (const entry of matching) {
+    try {
+      const payload = {
+        message: {
+          token: entry.token,
+          notification: {
+            title: title || "ChoreQuest",
+            body: message || ""
+          },
+          data: {
+            cq_dl: String(dl.type || 'home'),
+            cq_id: String(dl.id || ''),
+            cq_member: String(dl.member_id || ''),
+            channel: channelId,
+            title: String(title || "ChoreQuest"),
+            body: String(message || "")
+          },
+          android: {
+            priority: "HIGH",
+            notification: {
+              channel_id: channelId,
+              click_action: "CHOREQUEST_DEEP_LINK"
+            }
+          }
+        }
+      };
+
+      const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10000)
+      });
+
+      if (res.ok) {
+        sent++;
+      } else {
+        const errText = await res.text();
+        if (res.status === 404 || errText.includes('UNREGISTERED')) {
+          deadTokens.push(entry.token);
+        } else {
+          errors.push(`HTTP ${res.status}: ${errText.slice(0, 150)}`);
+        }
+      }
+    } catch (e) {
+      errors.push(e.message);
+    }
+  }
+
+  if (deadTokens.length > 0) {
+    fcmCfg.tokens = fcmCfg.tokens.filter(t => !deadTokens.includes(t.token));
+    saveData(appData);
+  }
+
+  if (sent > 0) {
+    console.log(`[FCM SENT] Inviate ${sent}/${matching.length} push (${channelId})`);
+  }
+  return { sent, total: matching.length, removed_dead: deadTokens.length, errors };
+}
+
 // Invio a singolo servizio / entità Home Assistant
 async function sendSingleHomeAssistantNotification({ service, title, message, channelType = 'general', extraData = {}, deepLink = null }) {
   const supervisorToken = getSupervisorToken();
@@ -1651,8 +1819,9 @@ async function sendHomeAssistantNotification({ service, title, message, channelT
     return { success: false, reason: "Notifiche disattivate nelle impostazioni" };
   }
 
-  // Accoda sempre nel feed indipendente dell'App Android (funziona anche senza dispositivi HA!)
+  // Accoda sempre nel feed indipendente dell'App Android + invia via Firebase FCM HTTP v1!
   let nativeEntry = null;
+  let fcmResult = null;
   if (enqueueNative) {
     nativeEntry = enqueueAppNotification({
       targetMemberId: targetMemberId || 'all',
@@ -1661,6 +1830,17 @@ async function sendHomeAssistantNotification({ service, title, message, channelT
       channelType,
       deepLink
     });
+    try {
+      fcmResult = await sendFcmNotification({
+        targetMemberId: targetMemberId || 'all',
+        title,
+        message,
+        channelType,
+        deepLink
+      });
+    } catch (e) {
+      fcmResult = { sent: 0, error: e.message };
+    }
   }
 
   let targets = [];
@@ -1674,11 +1854,14 @@ async function sendHomeAssistantNotification({ service, title, message, channelT
 
   if (targets.length === 0) {
     return {
-      success: !!nativeEntry,
+      success: !!nativeEntry || (fcmResult && fcmResult.sent > 0),
       native_enqueued: !!nativeEntry,
       native_id: nativeEntry?.id || null,
+      fcm: fcmResult,
       targets: [],
-      reason: nativeEntry ? "Accodata per App Android (nessun servizio HA selezionato)" : "Nessun servizio di notifica valido selezionato"
+      reason: (fcmResult && fcmResult.sent > 0)
+        ? `Inviata via Firebase FCM (${fcmResult.sent} dispositivi)`
+        : (nativeEntry ? "Accodata per App Android (nessun servizio HA selezionato)" : "Nessun servizio di notifica valido selezionato")
     };
   }
 
@@ -1690,10 +1873,11 @@ async function sendHomeAssistantNotification({ service, title, message, channelT
 
   const anySuccess = results.some(r => r.success);
   return {
-    success: anySuccess || !!nativeEntry,
+    success: anySuccess || !!nativeEntry || (fcmResult && fcmResult.sent > 0),
     ha_success: anySuccess,
     native_enqueued: !!nativeEntry,
     native_id: nativeEntry?.id || null,
+    fcm: fcmResult,
     targets: targets,
     results: results
   };
@@ -3987,6 +4171,147 @@ app.post('/api/security/settings', (req, res) => {
     access_key: cfg.access_key,
     active_sessions: (cfg.sessions || []).length
   });
+});
+
+// ==================== FIREBASE FCM API ENDPOINTS ====================
+
+// API: Registra / aggiorna token FCM di un telefono Android
+app.post('/api/fcm/register', (req, res) => {
+  const { token, member_id = 'all', device_name = 'Android' } = req.body || {};
+  if (!token || typeof token !== 'string' || token.trim().length < 20) {
+    return res.status(400).json({ error: "Token FCM non valido" });
+  }
+  if (!appData.settings.fcm) appData.settings.fcm = { enabled: true, service_account: null, tokens: [] };
+  if (!Array.isArray(appData.settings.fcm.tokens)) appData.settings.fcm.tokens = [];
+
+  const cleanToken = token.trim();
+  const mObj = (member_id && member_id !== 'all') ? appData.members?.[member_id] : null;
+  const memberName = mObj ? mObj.name : 'Tutta la Famiglia';
+
+  const existingIdx = appData.settings.fcm.tokens.findIndex(t => t.token === cleanToken);
+  const record = {
+    token: cleanToken,
+    member_id: mObj ? mObj.id : 'all',
+    member_name: memberName,
+    device_name: (device_name || 'Android').trim().slice(0, 60),
+    updated_at: new Date().toISOString()
+  };
+
+  if (existingIdx >= 0) {
+    appData.settings.fcm.tokens[existingIdx] = record;
+  } else {
+    appData.settings.fcm.tokens.push(record);
+  }
+  saveData(appData);
+  console.log(`[FCM REGISTER] Dispositivo "${record.device_name}" registrato per ${record.member_name}`);
+  res.json({ status: "registered", device: { ...record, token_preview: `${cleanToken.slice(0, 10)}...${cleanToken.slice(-6)}` } });
+});
+
+// API: Stato configurazione Firebase FCM (senza esporre la private_key)
+app.get('/api/fcm/settings', (req, res) => {
+  const fcm = appData.settings.fcm || { enabled: true, service_account: null, tokens: [] };
+  const sa = fcm.service_account;
+  res.json({
+    enabled: fcm.enabled !== false,
+    configured: !!(sa && sa.project_id && sa.client_email && sa.private_key),
+    project_id: sa?.project_id || null,
+    client_email: sa?.client_email || null,
+    tokens: (fcm.tokens || []).map(t => ({
+      token_preview: `${t.token.slice(0, 12)}...${t.token.slice(-6)}`,
+      token_id: crypto.createHash('sha256').update(t.token).digest('hex').slice(0, 16),
+      member_id: t.member_id,
+      member_name: t.member_name,
+      device_name: t.device_name,
+      updated_at: t.updated_at
+    }))
+  });
+});
+
+// API: Salva configurazione Firebase FCM (Service Account JSON + toggle)
+app.post('/api/fcm/settings', (req, res) => {
+  const { enabled, service_account_json, clear_service_account } = req.body || {};
+  if (!appData.settings.fcm) appData.settings.fcm = { enabled: true, service_account: null, tokens: [] };
+  const fcm = appData.settings.fcm;
+
+  if (enabled !== undefined) fcm.enabled = !!enabled;
+  if (clear_service_account) {
+    fcm.service_account = null;
+    fcmTokenCache = { accessToken: null, expiresAt: 0, projectId: null };
+  }
+  if (service_account_json && typeof service_account_json === 'string' && service_account_json.trim()) {
+    try {
+      const parsed = JSON.parse(service_account_json.trim());
+      if (!parsed.project_id || !parsed.client_email || !parsed.private_key) {
+        return res.status(400).json({ error: "Il JSON Service Account deve contenere project_id, client_email e private_key." });
+      }
+      fcm.service_account = {
+        project_id: parsed.project_id,
+        client_email: parsed.client_email,
+        private_key: parsed.private_key
+      };
+      fcmTokenCache = { accessToken: null, expiresAt: 0, projectId: null };
+    } catch (e) {
+      return res.status(400).json({ error: "JSON Service Account non valido: " + e.message });
+    }
+  }
+
+  saveData(appData);
+  res.json({
+    status: "saved",
+    enabled: fcm.enabled,
+    configured: !!(fcm.service_account && fcm.service_account.project_id),
+    project_id: fcm.service_account?.project_id || null
+  });
+});
+
+// API: Rimuovi un dispositivo FCM registrato
+app.post('/api/fcm/tokens/delete', (req, res) => {
+  const { token_id } = req.body || {};
+  if (token_id && Array.isArray(appData.settings.fcm?.tokens)) {
+    appData.settings.fcm.tokens = appData.settings.fcm.tokens.filter(t => {
+      const hash = crypto.createHash('sha256').update(t.token).digest('hex').slice(0, 16);
+      return hash !== token_id;
+    });
+    saveData(appData);
+  }
+  res.json({ status: "deleted" });
+});
+
+// API: Invia Notifica Push di Test via Firebase FCM
+app.post('/api/fcm/test', async (req, res) => {
+  const { member_id = 'all', test_type = 'task_assigned' } = req.body || {};
+  const firstPendingTask = (appData.single_tasks || []).find(t => t.status !== 'completed');
+  let title = "🔥 ChoreQuest Push (Firebase)";
+  let message = "Notifica push Google FCM ricevuta istantaneamente! Tocca per aprire direttamente il task.";
+  let channel = "reminders";
+  let deepLink = { type: 'pending_tasks', label: 'Task in Sospeso' };
+
+  if (test_type === 'overdue') {
+    title = "🚨 ChoreQuest: Faccende Scadute!";
+    message = "Hai attività scadute in attesa. Tocca questa notifica per aprire direttamente l'elenco scaduti!";
+    channel = "urgent";
+    deepLink = { type: 'overdue', label: 'Faccende Scadute' };
+  } else if (test_type === 'daily_focus') {
+    const df = getOrSelectDailyFocus();
+    title = `🌟 Giornata del ${df?.name || 'Salotto'} (+${df?.points || 10}pt Focus)`;
+    message = "Tocca per aprire la tua scheda e registrare il mini-task di oggi!";
+    channel = "reminders";
+    deepLink = { type: 'daily_focus', member_id: member_id !== 'all' ? member_id : (Object.keys(appData.members || {})[0] || ''), label: 'Giornata del...' };
+  } else if (firstPendingTask) {
+    title = `📋 Task: ${firstPendingTask.title}`;
+    message = `Test Push Firebase con Deep Link! Tocca per aprire "${firstPendingTask.title}".`;
+    channel = "general";
+    deepLink = { type: 'single_task', id: firstPendingTask.id, label: firstPendingTask.title };
+  }
+
+  const result = await sendFcmNotification({
+    targetMemberId: member_id || 'all',
+    title,
+    message,
+    channelType: channel,
+    deepLink
+  });
+  res.json({ status: result.sent > 0 ? "sent" : "not_sent", ...result, deep_link: deepLink });
 });
 
 // Fallback for SPA

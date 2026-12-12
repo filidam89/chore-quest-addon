@@ -1,14 +1,24 @@
-# 🏆 ChoreQuest (v2.11.0)
+# 🏆 ChoreQuest (v2.12.0)
 
 > **Add-on Ufficiale Home Assistant per la Gamification e Gestione delle Faccende di Casa e Famiglia**
 
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Add--on-blue.svg)
-![Version](https://img.shields.io/badge/Version-2.11.0-emerald.svg)
+![Version](https://img.shields.io/badge/Version-2.12.0-emerald.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 
 ---
 
-## ✨ Novità & Funzionalità Chiave v2.11.0
+## ✨ Novità & Funzionalità Chiave v2.12.0
+
+- 🔥 **Notifiche Push Native Google Firebase (FCM HTTP v1):**
+  - Notifiche push Android istantanee, a zero consumo batteria (senza polling in background), completamente indipendenti da Home Assistant.
+  - Gestione Service Account Firebase, elenco telefoni registrati per membro e **Test Push FCM** direttamente in `Admin ➔ ⚙️ Regole`.
+- 📱 **App Android v2.12.0 (`ChoreQuest.apk`) con Firebase Messaging SDK & Deep Link:**
+  - Registrazione automatica del dispositivo e apertura diretta del task/elenco cliccando la notifica.
+
+---
+
+## 🚀 Novità Versione Precedente v2.11.0
 
 - 🌐 **Accesso Esterno su Subpath `/chorequest` (Zero Nuovi Sottodomini):**
   - Supporto nativo per `https://<tuo-dominio>/chorequest` tramite Cloudflare Tunnel Path o Reverse Proxy, senza aprire porte extra.

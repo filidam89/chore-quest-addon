@@ -1,0 +1,43 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace "com.chorequest.app"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.chorequest.app"
+        minSdk 26
+        targetSdk 34
+        versionCode 21200
+        versionName "2.12.0"
+    }
+
+    signingConfigs {
+        release {
+            storeFile file("../chorequest.keystore")
+            storePassword "chorequest123"
+            keyAlias "chorequest"
+            keyPassword "chorequest123"
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    implementation 'com.google.firebase:firebase-messaging:24.1.0'
+}
+
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+}
